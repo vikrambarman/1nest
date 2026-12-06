@@ -13,6 +13,59 @@ enum UserStatus {
   BLOCKED
 }
 
+enum ServiceTier {
+  TIER1
+  TIER2
+  TIER3
+}
+
+enum ExecutionType {
+  IN_HOUSE
+  VENDOR
+  MIXED
+}
+
+enum CollectionType {
+  COMPANY_COLLECTS
+  VENDOR_COLLECTS
+}
+
+enum FieldType {
+  TEXT
+  TEXTAREA
+  NUMBER
+  DATE
+  TIME
+  DROPDOWN
+  YES_NO
+  PHONE
+  EMAIL
+}
+
+enum RequestStatus {
+  NEW
+  CONTACTED
+  VISIT_SCHEDULED
+  VISIT_COMPLETED
+  ESTIMATE_SENT
+  ESTIMATE_APPROVED
+  ESTIMATE_REJECTED
+  WORK_IN_PROGRESS
+  COMPLETED
+  PAYMENT_PENDING
+  CLOSED
+  CANCELLED
+}
+
+enum RequestSource {
+  WEB
+  APP
+  WHATSAPP
+  CALL
+  ADMIN
+  IVR
+}
+
 model User {
   id        String     @id @default(cuid())
   phone     String     @unique
@@ -48,4 +101,109 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([userId])
   @@map("audit_logs")
+}
+
+model ServiceCategory {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  icon        String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  services Service[]
+
+  @@map("service_categories")
+}
+
+model Service {
+  id               String         @id @default(cuid())
+  slug             String         @unique
+  categoryId       String
+  name             String
+  shortDescription String?
+  description      String?
+  tier             ServiceTier
+  executionType    ExecutionType  @default(IN_HOUSE)
+  collectionType   CollectionType @default(COMPANY_COLLECTS)
+  visitFee         Decimal?       @db.Decimal(10, 2)
+  cancellationFee  Decimal?       @db.Decimal(10, 2)
+  gstEnabled       Boolean        @default(false)
+  gstRate          Decimal?       @db.Decimal(5, 2)
+  isActive         Boolean        @default(true)
+  sortOrder        Int            @default(0)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  category ServiceCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  fields   ServiceField[]
+  requests ServiceRequest[]
+
+  @@index([categoryId])
+  @@index([isActive])
+  @@map("services")
+}
+
+model ServiceField {
+  id        String    @id @default(cuid())
+  serviceId String
+  key       String
+  label     String
+  type      FieldType
+  required  Boolean   @default(false)
+  sortOrder Int       @default(0)
+  config    Json?
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, key])
+  @@index([serviceId])
+  @@map("service_fields")
+}
+
+model ServiceRequest {
+  id              String        @id @default(cuid())
+  reference       String        @unique
+  serviceId       String
+  status          RequestStatus @default(NEW)
+  source          RequestSource @default(WEB)
+  customerName    String
+  customerPhone   String
+  customerEmail   String?
+  customerAddress String?
+  preferredAt     DateTime?
+  notes           String?
+  formData        Json?
+  adminNotes      String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  service Service                @relation(fields: [serviceId], references: [id])
+  history RequestStatusHistory[]
+
+  @@index([serviceId])
+  @@index([status])
+  @@index([customerPhone])
+  @@index([createdAt])
+  @@map("service_requests")
+}
+
+model RequestStatusHistory {
+  id         String        @id @default(cuid())
+  requestId  String
+  fromStatus RequestStatus?
+  toStatus   RequestStatus
+  note       String?
+  createdAt  DateTime      @default(now())
+
+  request ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId])
+  @@map("request_status_history")
 }

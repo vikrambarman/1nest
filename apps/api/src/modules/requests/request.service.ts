@@ -1,0 +1,210 @@
+import { prisma } from "@/lib/prisma";
+import { AppError } from "@/lib/errors";
+import { createRequestSchema } from "@/modules/requests/request.schema";
+import { buildFormDataSchema } from "@/modules/requests/dynamic-form";
+import { RequestStatus } from "@1nest/db";
+
+async function generateRequestReference(): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const random = Math.random().toString(36).slice(2, 6).toUpperCase();
+    const time = Date.now().toString(36).slice(-4).toUpperCase();
+    const reference = `1N-${time}${random}`;
+
+    const existing = await prisma.serviceRequest.findUnique({
+      where: { reference },
+    });
+
+    if (!existing) {
+      return reference;
+    }
+  }
+
+  throw new AppError("REFERENCE_GENERATION_FAILED", 500);
+}
+
+export async function createServiceRequest(body: unknown) {
+  const input = createRequestSchema.parse(body);
+
+  const service = await prisma.service.findFirst({
+    where: {
+      slug: input.serviceSlug,
+      isActive: true,
+    },
+    include: {
+      fields: {
+        where: { isActive: true },
+        orderBy: { sortOrder: "asc" },
+      },
+    },
+  });
+
+  if (!service) {
+    throw new AppError("SERVICE_NOT_FOUND", 404);
+  }
+
+  const formDataSchema = buildFormDataSchema(service.fields);
+  const parsedFormData = formDataSchema.parse(input.formData ?? {});
+
+  const reference = await generateRequestReference();
+
+  const request = await prisma.$transaction(async (tx) => {
+    const created = await tx.serviceRequest.create({
+      data: {
+        reference,
+        serviceId: service.id,
+        source: input.source,
+        customerName: input.customer.name,
+        customerPhone: input.customer.phone,
+        customerEmail: input.customer.email || null,
+        customerAddress: input.customer.address || null,
+        preferredAt: input.customer.preferredAt ?? null,
+        notes: input.notes || null,
+        formData: parsedFormData,
+        status: RequestStatus.NEW,
+      },
+    });
+
+    await tx.requestStatusHistory.create({
+      data: {
+        requestId: created.id,
+        fromStatus: null,
+        toStatus: RequestStatus.NEW,
+        note: "Request created",
+      },
+    });
+
+    return created;
+  });
+
+  return {
+    id: request.id,
+    reference: request.reference,
+    status: request.status,
+  };
+}
+
+const allowedTransitions: Record<RequestStatus, RequestStatus[]> = {
+  NEW: [RequestStatus.CONTACTED, RequestStatus.CANCELLED],
+  CONTACTED: [
+    RequestStatus.VISIT_SCHEDULED,
+    RequestStatus.ESTIMATE_SENT,
+    RequestStatus.CANCELLED,
+  ],
+  VISIT_SCHEDULED: [
+    RequestStatus.VISIT_COMPLETED,
+    RequestStatus.CANCELLED,
+  ],
+  VISIT_COMPLETED: [
+    RequestStatus.ESTIMATE_SENT,
+    RequestStatus.CANCELLED,
+  ],
+  ESTIMATE_SENT: [
+    RequestStatus.ESTIMATE_APPROVED,
+    RequestStatus.ESTIMATE_REJECTED,
+    RequestStatus.CANCELLED,
+  ],
+  ESTIMATE_APPROVED: [
+    RequestStatus.WORK_IN_PROGRESS,
+    RequestStatus.CANCELLED,
+  ],
+  ESTIMATE_REJECTED: [RequestStatus.CONTACTED, RequestStatus.CANCELLED],
+  WORK_IN_PROGRESS: [
+    RequestStatus.COMPLETED,
+    RequestStatus.PAYMENT_PENDING,
+  ],
+  COMPLETED: [RequestStatus.PAYMENT_PENDING, RequestStatus.CLOSED],
+  PAYMENT_PENDING: [RequestStatus.CLOSED],
+  CLOSED: [],
+  CANCELLED: [],
+};
+
+export async function getAdminRequests(input: {
+  status?: RequestStatus;
+}) {
+  return prisma.serviceRequest.findMany({
+    where: input.status ? { status: input.status } : {},
+    include: {
+      service: {
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          tier: true,
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+}
+
+export async function getAdminRequestById(id: string) {
+  const request = await prisma.serviceRequest.findUnique({
+    where: { id },
+    include: {
+      service: {
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          tier: true,
+          visitFee: true,
+        },
+      },
+      history: {
+        orderBy: { createdAt: "desc" },
+      },
+    },
+  });
+
+  if (!request) {
+    throw new AppError("REQUEST_NOT_FOUND", 404);
+  }
+
+  return request;
+}
+
+export async function updateRequestStatus(
+  id: string,
+  input: { status: RequestStatus; note?: string }
+) {
+  const existing = await prisma.serviceRequest.findUnique({
+    where: { id },
+  });
+
+  if (!existing) {
+    throw new AppError("REQUEST_NOT_FOUND", 404);
+  }
+
+  const allowed = allowedTransitions[existing.status] ?? [];
+
+  if (!allowed.includes(input.status)) {
+    throw new AppError("INVALID_STATUS_TRANSITION", 400, {
+      from: existing.status,
+      to: input.status,
+    });
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const request = await tx.serviceRequest.update({
+      where: { id },
+      data: {
+        status: input.status,
+        adminNotes: input.note ?? existing.adminNotes,
+      },
+    });
+
+    await tx.requestStatusHistory.create({
+      data: {
+        requestId: id,
+        fromStatus: existing.status,
+        toStatus: input.status,
+        note: input.note ?? null,
+      },
+    });
+
+    return request;
+  });
+
+  return updated;
+}
