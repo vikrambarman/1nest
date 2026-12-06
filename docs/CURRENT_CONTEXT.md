@@ -1,25 +1,26 @@
 # Current Context
 
 ## Current Phase
-Phase 2 — Auth + Customer Dashboard
+Phase 3 — Estimates + Approvals
 
 ## Completed
 Phase 0 — Project Foundation
 Phase 1 — Lead Engine + Service Catalog
+Phase 2 — Auth + Customer Dashboard
 
-## Phase 1 Summary
-- Service catalog implemented
-- Dynamic request forms implemented
-- Public website can submit service requests
-- Admin can view requests
-- Admin can update request status
-- WhatsApp CTA available
-- Seed data available for electrician, plumbing, sofa cleaning and home painting
+## Phase 2 Summary
+- OTP login implemented with dev/console OTP provider.
+- JWT session implemented with database sessions.
+- Customer dashboard implemented on web.
+- Customer request list and detail implemented.
+- Old unlinked requests are linked to user by phone after login.
+- Mobile customer app has basic login and dashboard.
+- CORS middleware added for browser API usage.
 
 ## Next Phase Tasks
-- Mobile OTP authentication
-- Customer user model relation with requests
-- Customer dashboard
-- My requests list
-- Request detail for customer
-- Request status timeline
+- Estimate model
+- Estimate items
+- Estimate approval/rejection
+- Estimate PDF basics
+- Admin estimate creation
+- Customer estimate view

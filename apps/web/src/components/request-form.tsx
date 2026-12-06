@@ -6,11 +6,19 @@ import type { ServiceField } from "@/types/catalog";
 type RequestFormProps = {
   serviceSlug: string;
   fields: ServiceField[];
+  currentUser?: {
+    name: string | null;
+    phone: string;
+  } | null;
 };
 
 type SubmitStatus = "idle" | "submitting" | "success" | "error";
 
-export function RequestForm({ serviceSlug, fields }: RequestFormProps) {
+export function RequestForm({
+  serviceSlug,
+  fields,
+  currentUser,
+}: RequestFormProps) {
   const [status, setStatus] = useState<SubmitStatus>("idle");
   const [reference, setReference] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -51,8 +59,10 @@ export function RequestForm({ serviceSlug, fields }: RequestFormProps) {
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "include",
         body: JSON.stringify(payload),
       });
+
 
       const json = await response.json();
 
@@ -117,6 +127,7 @@ export function RequestForm({ serviceSlug, fields }: RequestFormProps) {
             required
             minLength={2}
             maxLength={120}
+            defaultValue={currentUser?.name ?? ""}
             className="w-full rounded-xl border border-gray-300 px-4 py-3"
             placeholder="Enter your name"
           />
@@ -130,9 +141,16 @@ export function RequestForm({ serviceSlug, fields }: RequestFormProps) {
             name="phone"
             required
             inputMode="numeric"
-            className="w-full rounded-xl border border-gray-300 px-4 py-3"
+            defaultValue={currentUser?.phone ?? ""}
+            disabled={Boolean(currentUser)}
+            className="w-full rounded-xl border border-gray-300 px-4 py-3 disabled:bg-gray-100"
             placeholder="9876543210"
           />
+          {!currentUser ? (
+            <p className="mt-1 text-xs text-gray-500">
+              Login karne par aapke purane requests automatically link ho jayenge.
+            </p>
+          ) : null}
         </div>
       </div>
 

@@ -22,8 +22,14 @@ async function generateRequestReference(): Promise<string> {
   throw new AppError("REFERENCE_GENERATION_FAILED", 500);
 }
 
-export async function createServiceRequest(body: unknown) {
+export async function createServiceRequest(
+  body: unknown,
+  authUser?: { id: string; phone: string; name: string | null }
+) {
   const input = createRequestSchema.parse(body);
+
+  const customerPhone = authUser ? authUser.phone : input.customer.phone;
+  const customerName = authUser?.name ?? input.customer.name;
 
   const service = await prisma.service.findFirst({
     where: {
@@ -48,33 +54,34 @@ export async function createServiceRequest(body: unknown) {
   const reference = await generateRequestReference();
 
   const request = await prisma.$transaction(async (tx) => {
-    const created = await tx.serviceRequest.create({
-      data: {
-        reference,
-        serviceId: service.id,
-        source: input.source,
-        customerName: input.customer.name,
-        customerPhone: input.customer.phone,
-        customerEmail: input.customer.email || null,
-        customerAddress: input.customer.address || null,
-        preferredAt: input.customer.preferredAt ?? null,
-        notes: input.notes || null,
-        formData: parsedFormData,
-        status: RequestStatus.NEW,
-      },
-    });
-
-    await tx.requestStatusHistory.create({
-      data: {
-        requestId: created.id,
-        fromStatus: null,
-        toStatus: RequestStatus.NEW,
-        note: "Request created",
-      },
-    });
-
-    return created;
+  const created = await tx.serviceRequest.create({
+    data: {
+      reference,
+      serviceId: service.id,
+      userId: authUser?.id ?? null,
+      source: input.source,
+      customerName,
+      customerPhone,
+      customerEmail: input.customer.email || null,
+      customerAddress: input.customer.address || null,
+      preferredAt: input.customer.preferredAt ?? null,
+      notes: input.notes || null,
+      formData: parsedFormData,
+      status: RequestStatus.NEW,
+    },
   });
+
+  await tx.requestStatusHistory.create({
+    data: {
+      requestId: created.id,
+      fromStatus: null,
+      toStatus: RequestStatus.NEW,
+      note: "Request created",
+    },
+  });
+
+  return created;
+});
 
   return {
     id: request.id,

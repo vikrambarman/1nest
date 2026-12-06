@@ -12,6 +12,7 @@
   "dependencies": {
     "@1nest/db": "workspace:*",
     "@1nest/shared": "workspace:*",
+    "jose": "^6.3.0",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

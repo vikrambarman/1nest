@@ -75,7 +75,39 @@ model User {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
+  requests ServiceRequest[]
+  sessions UserSession[]
+
   @@map("users")
+}
+
+model OtpCode {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  attempts   Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@map("otp_codes")
+}
+
+
+model UserSession {
+  id         String    @id @default(cuid())
+  userId     String
+  userAgent  String?
+  ipAddress  String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_sessions")
 }
 
 model FeatureFlag {
@@ -171,6 +203,7 @@ model ServiceRequest {
   id              String        @id @default(cuid())
   reference       String        @unique
   serviceId       String
+  userId          String?
   status          RequestStatus @default(NEW)
   source          RequestSource @default(WEB)
   customerName    String
@@ -185,12 +218,14 @@ model ServiceRequest {
   updatedAt       DateTime      @updatedAt
 
   service Service                @relation(fields: [serviceId], references: [id])
+  user    User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
   history RequestStatusHistory[]
 
   @@index([serviceId])
   @@index([status])
   @@index([customerPhone])
   @@index([createdAt])
+  @@index([userId])
   @@map("service_requests")
 }
 

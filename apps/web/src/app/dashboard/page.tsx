@@ -1,0 +1,99 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { serverApiFetch } from "@/lib/server-api";
+
+export const dynamic = "force-dynamic";
+
+type CustomerRequest = {
+  id: string;
+  reference: string;
+  status: string;
+  createdAt: string;
+  service: {
+    name: string;
+    slug: string;
+  };
+};
+
+export default async function DashboardPage() {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  let requests: CustomerRequest[] = [];
+  let error = "";
+
+  try {
+    requests = await serverApiFetch<CustomerRequest[]>(
+      "/api/v1/customer/requests"
+    );
+  } catch (err) {
+    error = err instanceof Error ? err.message : "Unable to load requests";
+  }
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-10">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
+
+          <p className="mt-2 text-gray-600">
+            Welcome, {user.name ?? user.phone}
+          </p>
+        </div>
+
+        <Link
+          href="/services"
+          className="rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700"
+        >
+          New Request
+        </Link>
+      </div>
+
+      <section className="mt-10">
+        <h2 className="text-xl font-semibold text-gray-900">My Requests</h2>
+
+        {error ? (
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
+            {error}
+          </div>
+        ) : requests.length === 0 ? (
+          <div className="mt-4 rounded-xl border border-gray-200 p-6 text-gray-600">
+            You have no service requests yet.
+          </div>
+        ) : (
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
+            {requests.map((request) => (
+              <Link
+                key={request.id}
+                href={`/dashboard/requests/${request.id}`}
+                className="rounded-2xl border border-gray-200 p-5 hover:shadow-md"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-indigo-600">
+                    {request.reference}
+                  </span>
+
+                  <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
+                    {request.status}
+                  </span>
+                </div>
+
+                <h3 className="mt-3 text-lg font-semibold text-gray-900">
+                  {request.service.name}
+                </h3>
+
+                <p className="mt-1 text-sm text-gray-600">
+                  {new Date(request.createdAt).toLocaleString()}
+                </p>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
