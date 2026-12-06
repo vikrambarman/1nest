@@ -1,0 +1,25 @@
+{
+  "name": "1nest-platform",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "dev:web": "pnpm --filter @1nest/web dev",
+    "dev:admin": "pnpm --filter @1nest/admin dev",
+    "dev:api": "pnpm --filter @1nest/api dev",
+    "dev:customer": "pnpm --filter @1nest/customer-app start",
+    "dev:partner": "pnpm --filter @1nest/partner-app start",
+    "db:generate": "pnpm --filter @1nest/db db:generate",
+    "db:migrate": "pnpm --filter @1nest/db db:migrate",
+    "db:deploy": "pnpm --filter @1nest/db db:deploy",
+    "db:studio": "pnpm --filter @1nest/db db:studio"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2"
+  }
+}

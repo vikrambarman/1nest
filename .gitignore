@@ -1,0 +1,17 @@
+node_modules
+.next
+.turbo
+dist
+build
+.expo
+.expo-shared
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+.docker
+coverage
+.vercel
+.idea
+.vscode
