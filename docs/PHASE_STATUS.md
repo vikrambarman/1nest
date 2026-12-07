@@ -12,15 +12,19 @@ Status: Completed
 ## Phase 3 — Estimates + Approvals
 Status: Completed
 
-### Phase 3 Checklist
-- [x] Estimate schema added
-- [x] Estimate items added
-- [x] Estimate calculation added
-- [x] Admin estimate creation added
-- [x] Admin estimate send added
-- [x] Admin estimate cancel added
-- [x] Customer estimate list added
-- [x] Customer estimate detail added
-- [x] Customer approve/reject added
-- [x] Request status linked with estimate lifecycle
-- [x] Basic print view added
+## Phase 4 — Payments
+Status: Completed
+
+### Phase 4 Checklist
+- [x] Payment schema added
+- [x] Invoice schema added
+- [x] Refund schema added
+- [x] Payment gateway abstraction added
+- [x] Razorpay integration added
+- [x] Customer payment creation added
+- [x] Payment verification added
+- [x] Razorpay webhook added
+- [x] Manual cash/UPI payment added
+- [x] Receipt page added
+- [x] Admin payment list added
+- [x] Refund basics added
