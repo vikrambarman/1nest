@@ -187,6 +187,26 @@ export default function JobDetailScreen() {
             ) : null}
 
             <View style={styles.card}>
+                <Text style={styles.cardTitle}>Work Actions</Text>
+
+                <View style={styles.actions}>
+                    <TouchableOpacity
+                        style={styles.actionButton}
+                        onPress={() => router.push(`/jobs/${job.id}/photos`)}
+                    >
+                        <Text style={styles.actionText}>Photos</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={styles.actionButton}
+                        onPress={() => router.push(`/jobs/${job.id}/collect-payment`)}
+                    >
+                        <Text style={styles.actionText}>Collect Payment</Text>
+                    </TouchableOpacity>
+                </View>
+            </View>
+
+            <View style={styles.card}>
                 <Text style={styles.cardTitle}>History</Text>
 
                 {job.history.map((item) => (

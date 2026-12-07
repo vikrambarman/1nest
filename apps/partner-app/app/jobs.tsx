@@ -72,9 +72,15 @@ export default function JobsScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>My Jobs</Text>
 
-        <TouchableOpacity onPress={handleLogout}>
-          <Text style={styles.logout}>Logout</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: "row", gap: 16 }}>
+          <TouchableOpacity onPress={() => router.push("/summary")}>
+            <Text style={styles.logout}>Summary</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={handleLogout}>
+            <Text style={styles.logout}>Logout</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <Text style={styles.subtitle}>

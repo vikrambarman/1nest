@@ -655,3 +655,53 @@ export async function refundPayment(paymentId: string, body: unknown) {
 
   return refundRecord;
 }
+
+
+export async function createWorkerCollectionPayment(input: {
+  workerId: string;
+  jobId: string;
+  amount: number;
+  method: "CASH" | "UPI";
+  note?: string;
+}) {
+  const job = await prisma.job.findFirst({
+    where: {
+      id: input.jobId,
+      workerId: input.workerId,
+    },
+    include: {
+      request: true,
+    },
+  });
+
+  if (!job) {
+    throw new AppError("JOB_NOT_FOUND", 404);
+  }
+
+  if (job.status === "CANCELLED") {
+    throw new AppError("JOB_CANCELLED", 400);
+  }
+
+  const paymentNumber = await generatePaymentNumber();
+  const amountDecimal = input.amount.toFixed(2);
+
+  const payment = await prisma.payment.create({
+    data: {
+      paymentNumber,
+      userId: job.request.userId,
+      requestId: job.requestId,
+      jobId: job.id,
+      purpose: PaymentPurpose.COLLECTION,
+      method: input.method,
+      status: PaymentStatus.SUCCESS,
+      amount: amountDecimal,
+      paidAt: new Date(),
+      note: input.note ?? null,
+      collectedById: input.workerId,
+    },
+  });
+
+  await createInvoiceForPayment(payment.id);
+
+  return payment;
+}
