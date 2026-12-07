@@ -19,6 +19,8 @@ export async function GET(request: Request) {
             slug: true,
             name: true,
             tier: true,
+            visitFee: true,
+            basePrice: true,
           },
         },
       },
