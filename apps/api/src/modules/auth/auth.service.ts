@@ -13,6 +13,7 @@ export type SafeUser = {
   phone: string;
   name: string | null;
   email: string | null;
+  role: string;
   status: string;
 };
 
@@ -22,6 +23,7 @@ function sanitizeUser(user: User): SafeUser {
     phone: user.phone,
     name: user.name,
     email: user.email,
+    role: user.role,
     status: user.status,
   };
 }
@@ -83,7 +85,7 @@ export async function sendOtp(input: SendOtpInput) {
     maskedPhone: maskPhone(phone),
     devCode:
       process.env.NODE_ENV !== "production" &&
-      process.env.OTP_RETURN_DEV === "true"
+        process.env.OTP_RETURN_DEV === "true"
         ? code
         : undefined,
   };
@@ -188,6 +190,7 @@ export async function verifyOtp(
   const token = await signSessionToken({
     userId: result.user.id,
     sessionId: result.session.id,
+    role: result.user.role,
   });
 
   return {

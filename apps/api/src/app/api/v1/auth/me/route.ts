@@ -15,14 +15,15 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.json(
-    ok({
-      user: {
-        id: context.user.id,
-        phone: context.user.phone,
-        name: context.user.name,
-        email: context.user.email,
-        status: context.user.status,
-      },
-    })
-  );
+  ok({
+    user: {
+      id: context.user.id,
+      phone: context.user.phone,
+      name: context.user.name,
+      email: context.user.email,
+      role: context.user.role,
+      status: context.user.status,
+    },
+  })
+);
 }

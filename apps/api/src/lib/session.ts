@@ -69,3 +69,21 @@ export async function requireSessionContext(request: Request) {
 
   return context;
 }
+
+
+export async function requireWorkerContext(request: Request) {
+  const context = await getSessionContext(request);
+
+  if (!context) {
+    throw new AppError("UNAUTHORIZED", 401);
+  }
+
+  if (
+    context.user.role !== "WORKER" &&
+    context.user.role !== "ADMIN"
+  ) {
+    throw new AppError("FORBIDDEN", 403);
+  }
+
+  return context;
+}

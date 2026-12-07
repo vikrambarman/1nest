@@ -116,11 +116,28 @@ enum RefundStatus {
   FAILED
 }
 
+enum UserRole {
+  CUSTOMER
+  WORKER
+  ADMIN
+}
+
+enum JobStatus {
+  UNASSIGNED
+  ASSIGNED
+  ON_THE_WAY
+  ARRIVED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
 model User {
   id        String     @id @default(cuid())
   phone     String     @unique
   email     String?    @unique
   name      String?
+  role      UserRole   @default(CUSTOMER)
   status    UserStatus @default(ACTIVE)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
@@ -128,6 +145,7 @@ model User {
   requests ServiceRequest[]
   sessions UserSession[]
   payments Payment[]
+  jobs     Job[]
 
   @@map("users")
 }
@@ -275,6 +293,7 @@ model ServiceRequest {
   history RequestStatusHistory[]
   estimates Estimate[]
   payments Payment[]
+  jobs Job[]
 
   @@index([serviceId])
   @@index([status])
@@ -414,4 +433,45 @@ model Refund {
 
   @@index([paymentId])
   @@map("refunds")
+}
+
+
+model Job {
+  id                String      @id @default(cuid())
+  jobNumber         String      @unique
+  requestId         String
+  workerId          String?
+  status            JobStatus   @default(UNASSIGNED)
+  scheduledAt       DateTime?
+  startedAt         DateTime?
+  arrivedAt         DateTime?
+  completedAt       DateTime?
+  cancellationReason String?
+  notes             String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  request ServiceRequest     @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  worker  User?              @relation(fields: [workerId], references: [id], onDelete: SetNull)
+  history JobStatusHistory[]
+
+  @@index([requestId])
+  @@index([workerId])
+  @@index([status])
+  @@map("jobs")
+}
+
+
+model JobStatusHistory {
+  id         String     @id @default(cuid())
+  jobId      String
+  fromStatus JobStatus?
+  toStatus   JobStatus
+  note       String?
+  createdAt  DateTime   @default(now())
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+  @@map("job_status_history")
 }

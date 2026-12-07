@@ -15,16 +15,11 @@ Status: Completed
 ## Phase 4 — Payments
 Status: Completed
 
-### Phase 4 Checklist
-- [x] Payment schema added
-- [x] Invoice schema added
-- [x] Refund schema added
-- [x] Payment gateway abstraction added
-- [x] Razorpay integration added
-- [x] Customer payment creation added
-- [x] Payment verification added
-- [x] Razorpay webhook added
-- [x] Manual cash/UPI payment added
-- [x] Receipt page added
-- [x] Admin payment list added
-- [x] Refund basics added
+## Phase 4.5 — Customer Mobile Payments
+Status: Pending
+
+## Phase 5A — Worker Auth + Job Assignment
+Status: Completed
+
+## Phase 5B — Worker Photos + Payment Collection + Daily Settlement
+Status: Pending

@@ -13,10 +13,11 @@ function getSecret() {
 export async function signSessionToken(input: {
   userId: string;
   sessionId: string;
+  role: string;
 }): Promise<string> {
   return new SignJWT({
     sid: input.sessionId,
-    role: "CUSTOMER",
+    role: input.role,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(input.userId)
@@ -28,11 +29,13 @@ export async function signSessionToken(input: {
 export async function verifySessionToken(token: string): Promise<{
   userId?: string;
   sessionId?: string;
+  role?: string;
 }> {
   const { payload } = await jwtVerify(token, getSecret());
 
   return {
     userId: payload.sub,
     sessionId: typeof payload.sid === "string" ? payload.sid : undefined,
+    role: typeof payload.role === "string" ? payload.role : undefined,
   };
 }
