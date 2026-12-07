@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { serverApiFetch } from "@/lib/server-api";
+import { PayNowButton } from "@/components/pay-now-button";
 
 export const dynamic = "force-dynamic";
 
@@ -52,33 +53,41 @@ export default async function CustomerEstimatesPage() {
       ) : (
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           {estimates.map((estimate) => (
-            <Link
+            <div
               key={estimate.id}
-              href={`/dashboard/estimates/${estimate.id}`}
               className="rounded-2xl border border-gray-200 p-5 hover:shadow-md"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-indigo-600">
-                  {estimate.estimateNumber}
-                </span>
+              <Link
+                href={`/dashboard/estimates/${estimate.id}`}
+                className="block"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-indigo-600">
+                    {estimate.estimateNumber}
+                  </span>
 
-                <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-                  {estimate.status}
-                </span>
-              </div>
+                  <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
+                    {estimate.status}
+                  </span>
+                </div>
 
-              <h2 className="mt-3 text-lg font-semibold text-gray-900">
-                {estimate.request.service.name}
-              </h2>
+                <h2 className="mt-3 text-lg font-semibold text-gray-900">
+                  {estimate.request.service.name}
+                </h2>
 
-              <p className="mt-1 text-sm text-gray-600">
-                Request: {estimate.request.reference}
-              </p>
+                <p className="mt-1 text-sm text-gray-600">
+                  Request: {estimate.request.reference}
+                </p>
 
-              <p className="mt-2 font-semibold text-gray-900">
-                ₹{estimate.totalAmount}
-              </p>
-            </Link>
+                <p className="mt-2 font-semibold text-gray-900">
+                  ₹{estimate.totalAmount}
+                </p>
+              </Link>
+
+              {estimate.status === "APPROVED" ? (
+                <PayNowButton sourceType="ESTIMATE" sourceId={estimate.id} />
+              ) : null}
+            </div>
           ))}
         </div>
       )}

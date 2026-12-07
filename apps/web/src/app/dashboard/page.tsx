@@ -57,6 +57,12 @@ export default async function DashboardPage() {
         >
           My Estimates
         </Link>
+        <Link
+          href="/dashboard/payments"
+          className="rounded-xl border border-indigo-600 px-5 py-3 font-semibold text-indigo-600 hover:bg-indigo-50"
+        >
+          My Payments
+        </Link>
       </div>
 
       <section className="mt-10">
