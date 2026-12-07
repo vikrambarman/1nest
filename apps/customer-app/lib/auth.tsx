@@ -15,6 +15,7 @@ export type MobileAuthUser = {
   phone: string;
   name: string | null;
   email: string | null;
+  role: string;
 };
 
 type AuthContextValue = {

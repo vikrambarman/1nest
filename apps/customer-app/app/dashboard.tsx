@@ -68,6 +68,21 @@ export default function DashboardScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={styles.actionCard}
+            onPress={() => router.push("/payables")}
+          >
+            <Text style={styles.actionText}>Payables</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            onPress={() => router.push("/payments")}
+          >
+            <Text style={styles.actionText}>Payments</Text>
+          </TouchableOpacity>
+        </View>
         <Text style={styles.title}>My Requests</Text>
 
         <TouchableOpacity onPress={handleLogout}>
@@ -163,4 +178,20 @@ const styles = StyleSheet.create({
     marginTop: 16,
     color: "#6b7280",
   },
+  actions: {
+  flexDirection: "row",
+  gap: 12,
+  marginTop: 16,
+},
+actionCard: {
+  flex: 1,
+  backgroundColor: "#4f46e5",
+  borderRadius: 12,
+  paddingVertical: 14,
+  alignItems: "center",
+},
+actionText: {
+  color: "#ffffff",
+  fontWeight: "600",
+},
 });
