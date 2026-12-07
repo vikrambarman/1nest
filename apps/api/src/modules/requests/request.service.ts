@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { AppError } from "@/lib/errors";
 import { createRequestSchema } from "@/modules/requests/request.schema";
 import { buildFormDataSchema } from "@/modules/requests/dynamic-form";
-import { RequestStatus } from "@1nest/db";
+import { Prisma, RequestStatus } from "@1nest/db";
 
 async function generateRequestReference(): Promise<string> {
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -54,34 +54,34 @@ export async function createServiceRequest(
   const reference = await generateRequestReference();
 
   const request = await prisma.$transaction(async (tx) => {
-  const created = await tx.serviceRequest.create({
-    data: {
-      reference,
-      serviceId: service.id,
-      userId: authUser?.id ?? null,
-      source: input.source,
-      customerName,
-      customerPhone,
-      customerEmail: input.customer.email || null,
-      customerAddress: input.customer.address || null,
-      preferredAt: input.customer.preferredAt ?? null,
-      notes: input.notes || null,
-      formData: parsedFormData,
-      status: RequestStatus.NEW,
-    },
-  });
+    const created = await tx.serviceRequest.create({
+      data: {
+        reference,
+        serviceId: service.id,
+        userId: authUser?.id ?? null,
+        source: input.source,
+        customerName,
+        customerPhone,
+        customerEmail: input.customer.email || null,
+        customerAddress: input.customer.address || null,
+        preferredAt: input.customer.preferredAt ?? null,
+        notes: input.notes || null,
+        formData: parsedFormData as Prisma.InputJsonValue,
+        status: RequestStatus.NEW,
+      },
+    });
 
-  await tx.requestStatusHistory.create({
-    data: {
-      requestId: created.id,
-      fromStatus: null,
-      toStatus: RequestStatus.NEW,
-      note: "Request created",
-    },
-  });
+    await tx.requestStatusHistory.create({
+      data: {
+        requestId: created.id,
+        fromStatus: null,
+        toStatus: RequestStatus.NEW,
+        note: "Request created",
+      },
+    });
 
-  return created;
-});
+    return created;
+  });
 
   return {
     id: request.id,
@@ -114,7 +114,11 @@ const allowedTransitions: Record<RequestStatus, RequestStatus[]> = {
     RequestStatus.WORK_IN_PROGRESS,
     RequestStatus.CANCELLED,
   ],
-  ESTIMATE_REJECTED: [RequestStatus.CONTACTED, RequestStatus.CANCELLED],
+  ESTIMATE_REJECTED: [
+    RequestStatus.CONTACTED,
+    RequestStatus.ESTIMATE_SENT,
+    RequestStatus.CANCELLED,
+  ],
   WORK_IN_PROGRESS: [
     RequestStatus.COMPLETED,
     RequestStatus.PAYMENT_PENDING,

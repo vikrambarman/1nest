@@ -36,7 +36,7 @@ function createStringSchema(field: ServiceField) {
 }
 
 export function buildFormDataSchema(fields: ServiceField[]) {
-  const shape: z.ZodRawShape = {};
+  const shape: Record<string, z.ZodTypeAny> = {};
 
   for (const field of fields) {
     const config = getFieldConfig(field);

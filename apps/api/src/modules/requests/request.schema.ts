@@ -34,7 +34,7 @@ export const createRequestSchema = z.object({
     .max(2000)
     .optional()
     .or(z.literal("")),
-  formData: z.record(z.unknown()).default({}),
+  formData: z.record(z.string(), z.unknown()).default({}),
 });
 
 export type CreateRequestInput = z.infer<typeof createRequestSchema>;

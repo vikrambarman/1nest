@@ -46,7 +46,7 @@ export function RequestForm({
       source: "WEB",
       customer: {
         name: String(formData.get("name") ?? ""),
-        phone: String(formData.get("phone") ?? ""),
+        phone: currentUser?.phone ?? String(formData.get("phone") ?? ""),
         address: String(formData.get("address") ?? "") || undefined,
       },
       notes: String(formData.get("notes") ?? "") || undefined,
@@ -142,8 +142,8 @@ export function RequestForm({
             required
             inputMode="numeric"
             defaultValue={currentUser?.phone ?? ""}
-            disabled={Boolean(currentUser)}
-            className="w-full rounded-xl border border-gray-300 px-4 py-3 disabled:bg-gray-100"
+            readOnly={Boolean(currentUser)}
+            className="w-full rounded-xl border border-gray-300 px-4 py-3 read-only:bg-gray-100"
             placeholder="9876543210"
           />
           {!currentUser ? (

@@ -1,26 +1,28 @@
 # Current Context
 
 ## Current Phase
-Phase 3 — Estimates + Approvals
+Phase 4 — Payments
 
 ## Completed
 Phase 0 — Project Foundation
 Phase 1 — Lead Engine + Service Catalog
 Phase 2 — Auth + Customer Dashboard
+Phase 3 — Estimates + Approvals
 
-## Phase 2 Summary
-- OTP login implemented with dev/console OTP provider.
-- JWT session implemented with database sessions.
-- Customer dashboard implemented on web.
-- Customer request list and detail implemented.
-- Old unlinked requests are linked to user by phone after login.
-- Mobile customer app has basic login and dashboard.
-- CORS middleware added for browser API usage.
+## Phase 3 Summary
+- Estimate model implemented.
+- Estimate items support material, labor, service, adjustment.
+- Money calculation uses paise to reduce floating point issues.
+- Admin can create draft estimate, send estimate, cancel estimate.
+- Customer can view, approve, reject estimate.
+- Request status updates automatically on estimate send/approve/reject.
+- Basic print-friendly estimate view added.
 
 ## Next Phase Tasks
-- Estimate model
-- Estimate items
-- Estimate approval/rejection
-- Estimate PDF basics
-- Admin estimate creation
-- Customer estimate view
+- Payment model
+- Payment provider abstraction
+- Razorpay/Cashfree integration
+- Pay at booking
+- Pay after service
+- Estimate-based payment
+- Payment receipts

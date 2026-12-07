@@ -2,6 +2,7 @@ import Link from "next/link";
 import { adminApiFetch } from "@/lib/api";
 import type { AdminRequestDetail } from "@/types/requests";
 import { updateRequestStatus } from "./actions";
+import type { AdminEstimate } from "@/types/estimates";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,16 @@ export default async function RequestDetailPage({ params }: PageProps) {
     );
   } catch (err) {
     error = err instanceof Error ? err.message : "Unable to load request";
+  }
+
+  let estimates: AdminEstimate[] = [];
+
+  try {
+    estimates = await adminApiFetch<AdminEstimate[]>(
+      `/api/v1/admin/estimates?requestId=${id}`
+    );
+  } catch {
+    estimates = [];
   }
 
   if (error || !request) {
@@ -108,7 +119,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
 
             <div className="mt-4 space-y-2 text-sm">
               {request.formData &&
-              Object.keys(request.formData).length > 0 ? (
+                Object.keys(request.formData).length > 0 ? (
                 Object.entries(request.formData).map(([key, value]) => (
                   <p key={key}>
                     <span className="font-medium">{key}:</span>{" "}
@@ -190,6 +201,42 @@ export default async function RequestDetailPage({ params }: PageProps) {
                 </div>
               ))}
             </div>
+          </section>
+
+          <section className="rounded-2xl border border-gray-200 p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Estimates</h2>
+
+              <Link
+                href={`/requests/${request.id}/estimates/new`}
+                className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              >
+                Create Estimate
+              </Link>
+            </div>
+
+            {estimates.length === 0 ? (
+              <p className="mt-4 text-sm text-gray-600">No estimates created yet.</p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {estimates.map((estimate) => (
+                  <Link
+                    key={estimate.id}
+                    href={`/estimates/${estimate.id}`}
+                    className="block rounded-xl border border-gray-100 p-4 hover:bg-gray-50"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">{estimate.estimateNumber}</span>
+                      <span className="text-sm text-gray-600">{estimate.status}</span>
+                    </div>
+
+                    <p className="mt-1 text-sm text-gray-600">
+                      Total: ₹{estimate.totalAmount}
+                    </p>
+                  </Link>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       </div>
