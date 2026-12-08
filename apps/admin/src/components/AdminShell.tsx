@@ -12,6 +12,7 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Overview", group: "Operations" },
+  { href: "/services", label: "Services", group: "Operations" }, // <-- Naya link
   { href: "/requests", label: "Requests", group: "Operations" },
   { href: "/estimates", label: "Estimates", group: "Operations" },
   { href: "/customers", label: "Customers", group: "Operations" },
