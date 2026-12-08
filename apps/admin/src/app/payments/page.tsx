@@ -24,7 +24,8 @@ export default async function AdminPaymentsPage() {
   let error = "";
 
   try {
-    payments = await adminApiFetch<AdminPayment[]>("/api/v1/admin/payments");
+    const res = await adminApiFetch<AdminPayment[]>("/api/v1/admin/payments");
+    payments = Array.isArray(res) ? res : [];
   } catch (err) {
     error = err instanceof Error ? err.message : "Unable to load payments";
   }
@@ -36,6 +37,10 @@ export default async function AdminPaymentsPage() {
       {error ? (
         <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
           {error}
+        </div>
+      ) : payments.length === 0 ? (
+        <div className="mt-6 rounded-xl border border-gray-200 p-6 text-sm text-gray-600">
+          No payments recorded yet.
         </div>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-xl border border-gray-200">

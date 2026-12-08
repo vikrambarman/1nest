@@ -1,5 +1,15 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
+type ApiEnvelope<T> = {
+  success?: boolean;
+  ok?: boolean;
+  data?: T;
+  error?: {
+    code?: string;
+    message?: string;
+  };
+};
+
 export async function adminApiFetch<T>(
   path: string,
   init?: RequestInit
@@ -14,11 +24,23 @@ export async function adminApiFetch<T>(
     },
   });
 
-  const json = await response.json();
+  const text = await response.text();
+  let json: ApiEnvelope<T> = {};
 
-  if (!json.success) {
-    throw new Error(json.error?.message ?? "Admin request failed");
+  if (text) {
+    try {
+      json = JSON.parse(text) as ApiEnvelope<T>;
+    } catch {
+      throw new Error(`Invalid server response (${response.status})`);
+    }
   }
 
-  return json.data as T;
+  const isSuccess = json.success ?? json.ok ?? response.ok;
+  if (!response.ok || !isSuccess) {
+    throw new Error(
+      json.error?.message ?? `Admin request failed (${response.status})`
+    );
+  }
+
+  return (json.data !== undefined ? json.data : (json as unknown as T));
 }

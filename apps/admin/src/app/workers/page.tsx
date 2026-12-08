@@ -1,4 +1,3 @@
-// apps/admin/src/app/workers/page.tsx
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -26,7 +25,7 @@ export default function AdminWorkersPage() {
     setError("");
     try {
       const data = await adminOpsRequest<WorkerItem[]>("/api/v1/admin/workers");
-      setWorkers(data);
+      setWorkers(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load workers");
     } finally {
@@ -40,13 +39,19 @@ export default function AdminWorkersPage() {
 
   async function handleCreateWorker(e: React.FormEvent) {
     e.preventDefault();
+    const cleanPhone = phone.trim();
+    if (cleanPhone.length < 10) {
+      setError("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+
     setSaving(true);
     setError("");
     setMessage("");
     try {
       await adminOpsRequest<WorkerItem>("/api/v1/admin/workers", {
         method: "POST",
-        body: { name, phone },
+        body: { name: name.trim(), phone: cleanPhone },
       });
       setName("");
       setPhone("");
@@ -106,6 +111,10 @@ export default function AdminWorkersPage() {
 
       {loading ? (
         <p className="mt-6 text-sm text-gray-600">Loading workers...</p>
+      ) : workers.length === 0 ? (
+        <div className="mt-6 rounded-xl border border-gray-200 p-6 text-sm text-gray-600">
+          No workers found.
+        </div>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-xl border border-gray-200">
           <table className="w-full min-w-[900px] text-left text-sm">

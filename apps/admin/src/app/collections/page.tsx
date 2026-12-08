@@ -1,4 +1,3 @@
-// apps/admin/src/app/collections/page.tsx
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -58,6 +57,8 @@ export default function AdminCollectionsPage() {
     loadCollections();
   }, [loadCollections]);
 
+  const records = Array.isArray(data?.payments) ? data.payments : [];
+
   return (
     <main className="p-6">
       <h1 className="text-2xl font-semibold">Worker Collections</h1>
@@ -114,6 +115,10 @@ export default function AdminCollectionsPage() {
 
       {loading ? (
         <p className="mt-6 text-sm text-gray-600">Loading collections...</p>
+      ) : records.length === 0 ? (
+        <div className="mt-6 rounded-xl border border-gray-200 p-6 text-sm text-gray-600">
+          No collection records for the selected filter.
+        </div>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-xl border border-gray-200">
           <table className="w-full min-w-[900px] text-left text-sm">
@@ -123,11 +128,12 @@ export default function AdminCollectionsPage() {
                 <th className="px-4 py-3">Job / Request</th>
                 <th className="px-4 py-3">Worker</th>
                 <th className="px-4 py-3">Method</th>
+                <th className="px-4 py-3">Paid At</th>
                 <th className="px-4 py-3">Amount</th>
               </tr>
             </thead>
             <tbody>
-              {(data?.payments ?? []).map((payment) => (
+              {records.map((payment) => (
                 <tr key={payment.id} className="border-t border-gray-200">
                   <td className="px-4 py-3 font-medium">
                     {payment.paymentNumber}
@@ -141,6 +147,11 @@ export default function AdminCollectionsPage() {
                       "-"}
                   </td>
                   <td className="px-4 py-3">{payment.method}</td>
+                  <td className="px-4 py-3">
+                    {payment.paidAt
+                      ? new Date(payment.paidAt).toLocaleString()
+                      : "-"}
+                  </td>
                   <td className="px-4 py-3">₹{payment.amount}</td>
                 </tr>
               ))}

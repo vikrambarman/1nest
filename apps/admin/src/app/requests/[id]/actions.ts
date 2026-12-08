@@ -6,8 +6,12 @@ export async function updateRequestStatus(
   requestId: string,
   formData: FormData
 ) {
-  const status = String(formData.get("status") ?? "");
-  const note = String(formData.get("note") ?? "");
+  const status = String(formData.get("status") ?? "").trim();
+  const note = String(formData.get("note") ?? "").trim();
+
+  if (!status) {
+    throw new Error("Status is required");
+  }
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -26,9 +30,18 @@ export async function updateRequestStatus(
     }
   );
 
-  const json = await response.json();
+  const text = await response.text();
+  let json: { success?: boolean; ok?: boolean; error?: { message?: string } } = {};
+  if (text) {
+    try {
+      json = JSON.parse(text);
+    } catch {
+      throw new Error(`Invalid server response (${response.status})`);
+    }
+  }
 
-  if (!json.success) {
+  const isOk = json.success ?? json.ok ?? response.ok;
+  if (!response.ok || !isOk) {
     throw new Error(json.error?.message ?? "Unable to update status");
   }
 

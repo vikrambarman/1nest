@@ -1,45 +1,69 @@
 const API_BASE_URL =
-    process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 const ADMIN_KEY =
-    process.env.NEXT_PUBLIC_ADMIN_KEY ?? "dev_admin_key_123";
+  process.env.NEXT_PUBLIC_ADMIN_KEY ?? "";
 
 type ApiEnvelope<T> = {
-    success: boolean;
-    data: T;
-    error?: {
-        message?: string;
-    };
+  success?: boolean;
+  ok?: boolean;
+  data?: T;
+  error?: {
+    code?: string;
+    message?: string;
+  };
 };
 
 export async function adminOpsRequest<T>(
-    path: string,
-    options: {
-        method?: "GET" | "POST" | "PATCH";
-        body?: unknown;
-    } = {}
+  path: string,
+  options: {
+    method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+    body?: unknown;
+  } = {}
 ): Promise<T> {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-        method: options.method ?? "GET",
-        cache: "no-store",
-        headers: {
-            "Content-Type": "application/json",
-            "x-admin-key": ADMIN_KEY,
-        },
-        body: options.body ? JSON.stringify(options.body) : undefined,
-    });
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+  };
 
-    const json = (await response.json()) as ApiEnvelope<T>;
+  if (ADMIN_KEY) {
+    headers["x-admin-key"] = ADMIN_KEY;
+  }
 
-    if (!response.ok || !json.success) {
-        throw new Error(json.error?.message ?? "Admin request failed");
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: options.method ?? "GET",
+    cache: "no-store",
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+
+  const text = await response.text();
+  let json: ApiEnvelope<T> = {};
+
+  if (text) {
+    try {
+      json = JSON.parse(text) as ApiEnvelope<T>;
+    } catch {
+      throw new Error(`Invalid server response (${response.status})`);
     }
+  }
 
-    return json.data;
+  const isSuccess = json.success ?? json.ok ?? response.ok;
+  if (!response.ok || !isSuccess) {
+    throw new Error(
+      json.error?.message ?? `Admin request failed (${response.status})`
+    );
+  }
+
+  return (json.data !== undefined ? json.data : (json as unknown as T));
 }
 
 export function getApiAssetUrl(url: string): string {
-    if (url.startsWith("http://") || url.startsWith("https://")) {
-        return url;
-    }
-    return `${API_BASE_URL}${url.startsWith("/") ? "" : "/"}${url}`;
+  if (!url) return "";
+  if (url.startsWith("http://") || url.startsWith("https://")) {
+    return url;
+  }
+  return `${API_BASE_URL.replace(/\/+$/, "")}${url.startsWith("/") ? "" : "/"}${url}`;
 }

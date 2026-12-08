@@ -1,4 +1,3 @@
-// apps/admin/src/app/jobs/[id]/page.tsx
 "use client";
 
 import React, { useEffect, useState } from "react";
@@ -70,6 +69,9 @@ export default function AdminJobDetailPage() {
     };
   }, [jobId]);
 
+  const history = Array.isArray(job?.history) ? job.history : [];
+  const photos = Array.isArray(job?.photos) ? job.photos : [];
+
   return (
     <main className="p-6">
       <div className="flex items-center justify-between">
@@ -102,39 +104,44 @@ export default function AdminJobDetailPage() {
               <p>Customer: {job.request.customerName}</p>
               <p>Phone: {job.request.customerPhone}</p>
               <p>Address: {job.request.customerAddress ?? "-"}</p>
+              {job.notes ? <p>Notes: {job.notes}</p> : null}
             </div>
 
             <div className="rounded-xl border border-gray-200 p-4 text-sm space-y-2">
               <h2 className="font-semibold text-gray-900">Status History</h2>
-              {job.history.map((item) => (
-                <div
-                  key={item.id}
-                  className="border-t border-gray-200 pt-2 first:border-t-0 first:pt-0"
-                >
-                  <p className="font-medium">
-                    {item.fromStatus ? `${item.fromStatus} -> ` : ""}
-                    {item.toStatus}
-                  </p>
-                  {item.note ? (
-                    <p className="text-xs text-gray-600">{item.note}</p>
-                  ) : null}
-                  <p className="text-xs text-gray-500">
-                    {new Date(item.createdAt).toLocaleString()}
-                  </p>
-                </div>
-              ))}
+              {history.length === 0 ? (
+                <p className="text-gray-600">No status history recorded.</p>
+              ) : (
+                history.map((item) => (
+                  <div
+                    key={item.id}
+                    className="border-t border-gray-200 pt-2 first:border-t-0 first:pt-0"
+                  >
+                    <p className="font-medium">
+                      {item.fromStatus ? `${item.fromStatus} -> ` : ""}
+                      {item.toStatus}
+                    </p>
+                    {item.note ? (
+                      <p className="text-xs text-gray-600">{item.note}</p>
+                    ) : null}
+                    <p className="text-xs text-gray-500">
+                      {new Date(item.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
           <div className="rounded-xl border border-gray-200 p-4">
             <h2 className="text-sm font-semibold text-gray-900">Job Photos</h2>
-            {!job.photos || job.photos.length === 0 ? (
+            {photos.length === 0 ? (
               <p className="mt-2 text-sm text-gray-600">
                 No photos uploaded for this job.
               </p>
             ) : (
               <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-                {job.photos.map((photo) => (
+                {photos.map((photo) => (
                   <div
                     key={photo.id}
                     className="rounded-xl border border-gray-200 p-2"

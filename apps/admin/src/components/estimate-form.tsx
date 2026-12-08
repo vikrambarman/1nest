@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createEstimateAction } from "@/app/estimates/actions";
 
@@ -40,6 +40,20 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const totals = useMemo(() => {
+    const subtotal = items.reduce((sum, item) => {
+      const qty = Number(item.quantity || 0);
+      const price = Number(item.unitPrice || 0);
+      return sum + (Number.isFinite(qty) && Number.isFinite(price) ? qty * price : 0);
+    }, 0);
+    const discount = Math.max(0, Number(discountAmount || 0));
+    const taxable = Math.max(0, subtotal - discount);
+    const rate = Math.max(0, Number(taxRate || 0));
+    const tax = (taxable * rate) / 100;
+    const total = taxable + tax;
+    return { subtotal, discount, tax, total };
+  }, [items, discountAmount, taxRate]);
+
   function updateItem(
     key: string,
     field: keyof ItemFormState,
@@ -57,7 +71,9 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
   }
 
   function removeItem(key: string) {
-    setItems((current) => current.filter((item) => item.key !== key));
+    setItems((current) =>
+      current.length > 1 ? current.filter((item) => item.key !== key) : current
+    );
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -69,29 +85,32 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
       requestId,
       discountAmount: Number(discountAmount || 0),
       taxRate: Number(taxRate || 0),
-      customerNote: customerNote || undefined,
-      adminNote: adminNote || undefined,
+      customerNote: customerNote.trim() || undefined,
+      adminNote: adminNote.trim() || undefined,
       validUntil: validUntil || undefined,
       items: items.map((item) => ({
-        name: item.name,
-        description: item.description || undefined,
+        name: item.name.trim(),
+        description: item.description.trim() || undefined,
         type: item.type,
         quantity: Number(item.quantity || 1),
         unitPrice: Number(item.unitPrice || 0),
       })),
     };
 
-    const result = await createEstimateAction(payload);
+    try {
+      const result = await createEstimateAction(payload);
+      if (!result.success || !result.id) {
+        setError(result.error ?? "Unable to create estimate");
+        setLoading(false);
+        return;
+      }
 
-    setLoading(false);
-
-    if (!result.success) {
-      setError(result.error ?? "Unable to create estimate");
-      return;
+      router.push(`/estimates/${result.id}`);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create estimate");
+      setLoading(false);
     }
-
-    router.push(`/estimates/${result.id}`);
-    router.refresh();
   }
 
   return (
@@ -120,7 +139,6 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
                   <label className="mb-1 block text-sm font-medium">
                     Item Name
                   </label>
-
                   <input
                     value={item.name}
                     onChange={(event) =>
@@ -135,13 +153,16 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
                   <label className="mb-1 block text-sm font-medium">
                     Type
                   </label>
-
                   <select
                     value={item.type}
                     onChange={(event) =>
-                      updateItem(item.key, "type", event.target.value)
+                      updateItem(
+                        item.key,
+                        "type",
+                        event.target.value as ItemFormState["type"]
+                      )
                     }
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3"
+                    className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3"
                   >
                     <option value="SERVICE">Service</option>
                     <option value="MATERIAL">Material</option>
@@ -154,7 +175,6 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
                   <label className="mb-1 block text-sm font-medium">
                     Quantity
                   </label>
-
                   <input
                     type="number"
                     min="0.01"
@@ -172,9 +192,9 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
                   <label className="mb-1 block text-sm font-medium">
                     Unit Price
                   </label>
-
                   <input
                     type="number"
+                    min="0"
                     step="0.01"
                     value={item.unitPrice}
                     onChange={(event) =>
@@ -185,11 +205,10 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
                   />
                 </div>
 
-                <div className="md:col-span-3">
+                <div className="md:col-span-2">
                   <label className="mb-1 block text-sm font-medium">
                     Description
                   </label>
-
                   <input
                     value={item.description}
                     onChange={(event) =>
@@ -202,8 +221,9 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
                 <div className="flex items-end">
                   <button
                     type="button"
+                    disabled={items.length <= 1}
                     onClick={() => removeItem(item.key)}
-                    className="rounded-xl border border-red-300 px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50"
+                    className="rounded-xl border border-red-300 px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40"
                   >
                     Remove
                   </button>
@@ -222,7 +242,6 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
             <label className="mb-1 block text-sm font-medium">
               Discount Amount
             </label>
-
             <input
               type="number"
               min="0"
@@ -237,7 +256,6 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
             <label className="mb-1 block text-sm font-medium">
               Tax Rate %
             </label>
-
             <input
               type="number"
               min="0"
@@ -253,7 +271,6 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
             <label className="mb-1 block text-sm font-medium">
               Valid Until
             </label>
-
             <input
               type="date"
               value={validUntil}
@@ -268,7 +285,6 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
             <label className="mb-1 block text-sm font-medium">
               Customer Note
             </label>
-
             <textarea
               rows={3}
               value={customerNote}
@@ -281,13 +297,31 @@ export function EstimateForm({ requestId }: EstimateFormProps) {
             <label className="mb-1 block text-sm font-medium">
               Internal Admin Note
             </label>
-
             <textarea
               rows={3}
               value={adminNote}
               onChange={(event) => setAdminNote(event.target.value)}
               className="w-full rounded-xl border border-gray-300 px-4 py-3"
             />
+          </div>
+        </div>
+
+        <div className="mt-6 rounded-xl bg-gray-50 p-4 text-sm space-y-1">
+          <div className="flex justify-between">
+            <span className="text-gray-600">Subtotal</span>
+            <span className="font-medium">₹{totals.subtotal.toFixed(2)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-gray-600">Discount</span>
+            <span className="font-medium">-₹{totals.discount.toFixed(2)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-gray-600">Tax ({taxRate || 0}%)</span>
+            <span className="font-medium">₹{totals.tax.toFixed(2)}</span>
+          </div>
+          <div className="flex justify-between border-t border-gray-200 pt-2 text-base font-semibold">
+            <span>Estimated Total</span>
+            <span>₹{totals.total.toFixed(2)}</span>
           </div>
         </div>
       </section>

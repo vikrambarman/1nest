@@ -1,7 +1,6 @@
-// apps/admin/src/app/settlements/page.tsx
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { adminOpsRequest } from "@/lib/ops-api";
 
 type SettlementItem = {
@@ -36,7 +35,7 @@ export default function AdminSettlementsPage() {
       const list = await adminOpsRequest<SettlementItem[]>(
         `/api/v1/admin/settlements${query}`
       );
-      setSettlements(list);
+      setSettlements(Array.isArray(list) ? list : []);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to load settlements"
@@ -49,6 +48,17 @@ export default function AdminSettlementsPage() {
   useEffect(() => {
     loadSettlements();
   }, [loadSettlements]);
+
+  const totals = useMemo(() => {
+    return settlements.reduce(
+      (acc, item) => ({
+        cash: acc.cash + Number(item.totalCash || 0),
+        upi: acc.upi + Number(item.totalUpi || 0),
+        collected: acc.collected + Number(item.totalCollected || 0),
+      }),
+      { cash: 0, upi: 0, collected: 0 }
+    );
+  }, [settlements]);
 
   return (
     <main className="p-6">
@@ -76,8 +86,29 @@ export default function AdminSettlementsPage() {
         </div>
       ) : null}
 
+      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="rounded-xl border border-gray-200 p-4">
+          <p className="text-xs text-gray-600">Cash Settled</p>
+          <p className="mt-1 text-lg font-semibold">₹{totals.cash.toFixed(2)}</p>
+        </div>
+        <div className="rounded-xl border border-gray-200 p-4">
+          <p className="text-xs text-gray-600">UPI Settled</p>
+          <p className="mt-1 text-lg font-semibold">₹{totals.upi.toFixed(2)}</p>
+        </div>
+        <div className="rounded-xl border border-gray-200 p-4">
+          <p className="text-xs text-gray-600">Total Settled</p>
+          <p className="mt-1 text-lg font-semibold">
+            ₹{totals.collected.toFixed(2)}
+          </p>
+        </div>
+      </div>
+
       {loading ? (
         <p className="mt-6 text-sm text-gray-600">Loading settlements...</p>
+      ) : settlements.length === 0 ? (
+        <div className="mt-6 rounded-xl border border-gray-200 p-6 text-sm text-gray-600">
+          No settlements found for this date.
+        </div>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-xl border border-gray-200">
           <table className="w-full min-w-[900px] text-left text-sm">

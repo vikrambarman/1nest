@@ -1,4 +1,3 @@
-// apps/admin/src/app/jobs/page.tsx
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -32,10 +31,12 @@ type JobRow = {
 export default function AdminJobsPage() {
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [workers, setWorkers] = useState<WorkerOption[]>([]);
+  const [statusFilter, setStatusFilter] = useState("ALL");
   const [requestId, setRequestId] = useState("");
   const [selectedWorkerId, setSelectedWorkerId] = useState("");
   const [notes, setNotes] = useState("");
   const [assignMap, setAssignMap] = useState<Record<string, string>>({});
+  const [assigningId, setAssigningId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -49,12 +50,12 @@ export default function AdminJobsPage() {
         adminOpsRequest<JobRow[]>("/api/v1/admin/jobs"),
         adminOpsRequest<WorkerOption[]>("/api/v1/admin/workers"),
       ]);
-      setJobs(jobList);
-      setWorkers(workerList);
+      setJobs(Array.isArray(jobList) ? jobList : []);
+      setWorkers(Array.isArray(workerList) ? workerList : []);
 
       const nextMap: Record<string, string> = {};
-      for (const job of jobList) {
-        nextMap[job.id] = job.worker?.id ?? workerList[0]?.id ?? "";
+      for (const job of Array.isArray(jobList) ? jobList : []) {
+        nextMap[job.id] = job.worker?.id ?? "";
       }
       setAssignMap(nextMap);
     } catch (err) {
@@ -83,6 +84,7 @@ export default function AdminJobsPage() {
         },
       });
       setRequestId("");
+      setSelectedWorkerId("");
       setNotes("");
       setMessage("Job created.");
       await loadData();
@@ -95,7 +97,11 @@ export default function AdminJobsPage() {
 
   async function handleAssign(jobId: string) {
     const workerId = assignMap[jobId];
-    if (!workerId) return;
+    if (!workerId) {
+      setError("Please select a worker before assigning.");
+      return;
+    }
+    setAssigningId(jobId);
     setError("");
     setMessage("");
     try {
@@ -107,12 +113,35 @@ export default function AdminJobsPage() {
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to assign worker");
+    } finally {
+      setAssigningId(null);
     }
   }
 
+  const filteredJobs =
+    statusFilter === "ALL"
+      ? jobs
+      : jobs.filter((j) => j.status === statusFilter);
+
+  const uniqueStatuses = Array.from(new Set(jobs.map((j) => j.status)));
+
   return (
     <main className="p-6">
-      <h1 className="text-2xl font-semibold">Jobs & Assignment</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">Jobs & Assignment</h1>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm"
+        >
+          <option value="ALL">All Statuses ({jobs.length})</option>
+          {uniqueStatuses.map((st) => (
+            <option key={st} value={st}>
+              {st}
+            </option>
+          ))}
+        </select>
+      </div>
 
       <form
         onSubmit={handleCreateJob}
@@ -168,6 +197,10 @@ export default function AdminJobsPage() {
 
       {loading ? (
         <p className="mt-6 text-sm text-gray-600">Loading jobs...</p>
+      ) : filteredJobs.length === 0 ? (
+        <div className="mt-6 rounded-xl border border-gray-200 p-6 text-sm text-gray-600">
+          No jobs found.
+        </div>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-xl border border-gray-200">
           <table className="w-full min-w-[900px] text-left text-sm">
@@ -182,7 +215,7 @@ export default function AdminJobsPage() {
               </tr>
             </thead>
             <tbody>
-              {jobs.map((job) => (
+              {filteredJobs.map((job) => (
                 <tr key={job.id} className="border-t border-gray-200">
                   <td className="px-4 py-3 font-medium">{job.jobNumber}</td>
                   <td className="px-4 py-3">
@@ -214,10 +247,11 @@ export default function AdminJobsPage() {
                       </select>
                       <button
                         type="button"
+                        disabled={assigningId === job.id}
                         onClick={() => handleAssign(job.id)}
-                        className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-800 hover:bg-gray-50"
+                        className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50"
                       >
-                        Assign
+                        {assigningId === job.id ? "Assigning..." : "Assign"}
                       </button>
                     </div>
                   </td>
