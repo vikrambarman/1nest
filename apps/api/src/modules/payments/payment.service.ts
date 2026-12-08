@@ -705,3 +705,87 @@ export async function createWorkerCollectionPayment(input: {
 
   return payment;
 }
+
+export async function markPaymentPaid(id: string) {
+  const existing = await prisma.payment.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      status: true,
+      paidAt: true,
+    },
+  });
+
+  if (!existing) {
+    const err = new Error("Payment not found") as Error & { statusCode?: number };
+    err.statusCode = 404;
+    throw err;
+  }
+
+  if (existing.status === "REFUNDED") {
+    const err = new Error("Refunded payment cannot be marked as paid") as Error & {
+      statusCode?: number;
+    };
+    err.statusCode = 400;
+    throw err;
+  }
+
+  return prisma.payment.update({
+    where: { id },
+    data: {
+      status: "SUCCESS",
+      paidAt: existing.paidAt ?? new Date(),
+      failedReason: null,
+    },
+    select: {
+      id: true,
+      paymentNumber: true,
+      purpose: true,
+      method: true,
+      status: true,
+      amount: true,
+      paidAt: true,
+      updatedAt: true,
+    },
+  });
+}
+
+export async function cancelPayment(id: string) {
+  const existing = await prisma.payment.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      status: true,
+    },
+  });
+
+  if (!existing) {
+    const err = new Error("Payment not found") as Error & { statusCode?: number };
+    err.statusCode = 404;
+    throw err;
+  }
+
+  if (existing.status === "SUCCESS") {
+    const err = new Error("Completed payment cannot be cancelled") as Error & {
+      statusCode?: number;
+    };
+    err.statusCode = 400;
+    throw err;
+  }
+
+  return prisma.payment.update({
+    where: { id },
+    data: {
+      status: "CANCELLED",
+    },
+    select: {
+      id: true,
+      paymentNumber: true,
+      purpose: true,
+      method: true,
+      status: true,
+      amount: true,
+      updatedAt: true,
+    },
+  });
+}

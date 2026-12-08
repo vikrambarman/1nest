@@ -1,63 +1,105 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { adminOpsRequest } from "@/lib/ops-api";
-
-type WorkerOption = {
-  id: string;
-  name: string | null;
-  phone: string;
-};
 
 type JobRow = {
   id: string;
   jobNumber: string;
   status: string;
-  createdAt?: string;
-  request: {
-    id: string;
-    reference: string;
-    customerName: string;
-    service?: { name: string } | null;
-  };
-  worker: {
-    id: string;
-    name: string | null;
-    phone: string;
+  scheduledAt?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  notes?: string | null;
+  createdAt: string;
+  request?: {
+    id?: string;
+    reference?: string;
+    customerName?: string | null;
+    customerPhone?: string | null;
+    customerAddress?: string | null;
+    service?: { name?: string | null } | null;
+  } | null;
+  worker?: {
+    id?: string;
+    name?: string | null;
+    phone?: string | null;
   } | null;
 };
+
+type WorkerOption = {
+  id: string;
+  name: string | null;
+  phone: string;
+  status?: string;
+};
+
+const JOB_STATUSES = [
+  "ALL",
+  "UNASSIGNED",
+  "ASSIGNED",
+  "ON_THE_WAY",
+  "ARRIVED",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "CANCELLED",
+] as const;
+
+function getJobBadgeClass(status?: string) {
+  const s = (status ?? "").toUpperCase();
+  if (s === "COMPLETED") {
+    return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  }
+  if (s === "CANCELLED") {
+    return "border-red-200 bg-red-50 text-red-700";
+  }
+  if (s === "IN_PROGRESS" || s === "ON_THE_WAY" || s === "ARRIVED") {
+    return "border-indigo-200 bg-indigo-50 text-indigo-700";
+  }
+  if (s === "ASSIGNED") {
+    return "border-sky-200 bg-sky-50 text-sky-700";
+  }
+  return "border-amber-200 bg-amber-50 text-amber-800";
+}
 
 export default function AdminJobsPage() {
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [workers, setWorkers] = useState<WorkerOption[]>([]);
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [requestId, setRequestId] = useState("");
-  const [selectedWorkerId, setSelectedWorkerId] = useState("");
-  const [notes, setNotes] = useState("");
-  const [assignMap, setAssignMap] = useState<Record<string, string>>({});
-  const [assigningId, setAssigningId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [search, setSearch] = useState("");
+  const [assigningJobId, setAssigningJobId] = useState<string | null>(null);
+  const [selectedWorkers, setSelectedWorkers] = useState<Record<string, string>>(
+    {}
+  );
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  const loadData = useCallback(async () => {
+  const loadJobsAndWorkers = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [jobList, workerList] = await Promise.all([
+      const [jobsData, workersData] = await Promise.all([
         adminOpsRequest<JobRow[]>("/api/v1/admin/jobs"),
-        adminOpsRequest<WorkerOption[]>("/api/v1/admin/workers"),
+        adminOpsRequest<WorkerOption[]>("/api/v1/admin/workers").catch(
+          () => []
+        ),
       ]);
-      setJobs(Array.isArray(jobList) ? jobList : []);
-      setWorkers(Array.isArray(workerList) ? workerList : []);
 
-      const nextMap: Record<string, string> = {};
-      for (const job of Array.isArray(jobList) ? jobList : []) {
-        nextMap[job.id] = job.worker?.id ?? "";
-      }
-      setAssignMap(nextMap);
+      const list = Array.isArray(jobsData) ? jobsData : [];
+      setJobs(list);
+      setWorkers(Array.isArray(workersData) ? workersData : []);
+
+      setSelectedWorkers((prev) => {
+        const next = { ...prev };
+        for (const j of list) {
+          if (j.worker?.id && !next[j.id]) {
+            next[j.id] = j.worker.id;
+          }
+        }
+        return next;
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load jobs");
     } finally {
@@ -66,42 +108,68 @@ export default function AdminJobsPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadJobsAndWorkers();
+  }, [loadJobsAndWorkers]);
 
-  async function handleCreateJob(e: React.FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    setError("");
-    setMessage("");
-    try {
-      await adminOpsRequest<JobRow>("/api/v1/admin/jobs", {
-        method: "POST",
-        body: {
-          requestId: requestId.trim(),
-          workerId: selectedWorkerId || undefined,
-          notes: notes.trim() || undefined,
-        },
-      });
-      setRequestId("");
-      setSelectedWorkerId("");
-      setNotes("");
-      setMessage("Job created.");
-      await loadData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to create job");
-    } finally {
-      setSubmitting(false);
+  const stats = useMemo(() => {
+    let unassigned = 0;
+    let active = 0;
+    let completed = 0;
+
+    for (const j of jobs) {
+      const s = (j.status ?? "").toUpperCase();
+      if (s === "UNASSIGNED") unassigned += 1;
+      else if (s === "COMPLETED") completed += 1;
+      else if (s !== "CANCELLED") active += 1;
     }
-  }
 
-  async function handleAssign(jobId: string) {
-    const workerId = assignMap[jobId];
+    return {
+      total: jobs.length,
+      unassigned,
+      active,
+      completed,
+    };
+  }, [jobs]);
+
+  const filteredJobs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return jobs.filter((j) => {
+      if (
+        statusFilter !== "ALL" &&
+        (j.status ?? "").toUpperCase() !== statusFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+
+      const jobCode = (j.jobNumber || j.id).toLowerCase();
+      const reqRef = (j.request?.reference ?? "").toLowerCase();
+      const serviceName = (j.request?.service?.name ?? "").toLowerCase();
+      const custName = (j.request?.customerName ?? "").toLowerCase();
+      const custPhone = (j.request?.customerPhone ?? "").toLowerCase();
+      const workerName = (j.worker?.name ?? "").toLowerCase();
+      const workerPhone = (j.worker?.phone ?? "").toLowerCase();
+
+      return (
+        jobCode.includes(q) ||
+        reqRef.includes(q) ||
+        serviceName.includes(q) ||
+        custName.includes(q) ||
+        custPhone.includes(q) ||
+        workerName.includes(q) ||
+        workerPhone.includes(q)
+      );
+    });
+  }, [jobs, statusFilter, search]);
+
+  async function handleAssignWorker(jobId: string) {
+    const workerId = selectedWorkers[jobId];
     if (!workerId) {
-      setError("Please select a worker before assigning.");
+      setError("Please select a worker first.");
       return;
     }
-    setAssigningId(jobId);
+
+    setAssigningJobId(jobId);
     setError("");
     setMessage("");
     try {
@@ -109,162 +177,227 @@ export default function AdminJobsPage() {
         method: "POST",
         body: { workerId },
       });
-      setMessage("Worker assigned.");
-      await loadData();
+      setMessage("Worker assigned to job.");
+      await loadJobsAndWorkers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to assign worker");
+      setError(
+        err instanceof Error ? err.message : "Unable to assign worker"
+      );
     } finally {
-      setAssigningId(null);
+      setAssigningJobId(null);
     }
   }
 
-  const filteredJobs =
-    statusFilter === "ALL"
-      ? jobs
-      : jobs.filter((j) => j.status === statusFilter);
-
-  const uniqueStatuses = Array.from(new Set(jobs.map((j) => j.status)));
-
   return (
-    <main className="p-6">
+    <main className="p-6 space-y-6">
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Jobs & Assignment</h1>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm"
-        >
-          <option value="ALL">All Statuses ({jobs.length})</option>
-          {uniqueStatuses.map((st) => (
-            <option key={st} value={st}>
-              {st}
-            </option>
-          ))}
-        </select>
+        <div>
+          <h1 className="text-2xl font-semibold">Jobs</h1>
+          <p className="mt-1 text-sm text-gray-600">
+            Track service jobs, assign field workers, and inspect job progress.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm"
+          >
+            {JOB_STATUSES.map((st) => (
+              <option key={st} value={st}>
+                {st === "ALL" ? "All Statuses" : st}
+              </option>
+            ))}
+          </select>
+
+          <input
+            type="text"
+            placeholder="Search job, request, customer, worker..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="rounded-xl border border-gray-200 px-3.5 py-2 text-sm"
+          />
+
+          <button
+            type="button"
+            onClick={loadJobsAndWorkers}
+            className="rounded-xl border border-gray-200 px-3.5 py-2 text-sm font-medium hover:bg-gray-50"
+          >
+            Refresh
+          </button>
+        </div>
       </div>
 
-      <form
-        onSubmit={handleCreateJob}
-        className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-gray-200 p-4 md:grid-cols-4"
-      >
-        <input
-          type="text"
-          required
-          placeholder="Request ID"
-          value={requestId}
-          onChange={(e) => setRequestId(e.target.value)}
-          className="rounded-xl border border-gray-200 px-3.5 py-2 text-sm"
-        />
-        <select
-          value={selectedWorkerId}
-          onChange={(e) => setSelectedWorkerId(e.target.value)}
-          className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm"
-        >
-          <option value="">Assign Worker (Optional)</option>
-          {workers.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.name ?? w.phone} ({w.phone})
-            </option>
-          ))}
-        </select>
-        <input
-          type="text"
-          placeholder="Notes (optional)"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          className="rounded-xl border border-gray-200 px-3.5 py-2 text-sm"
-        />
-        <button
-          type="submit"
-          disabled={submitting}
-          className="rounded-xl bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
-        >
-          {submitting ? "Creating..." : "Create Job"}
-        </button>
-      </form>
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+        <div className="rounded-2xl border border-gray-200 p-4">
+          <p className="text-xs text-gray-500">Total Jobs</p>
+          <p className="mt-1 text-xl font-semibold">{stats.total}</p>
+        </div>
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
+          <p className="text-xs text-amber-800">Unassigned</p>
+          <p className="mt-1 text-xl font-semibold text-amber-900">
+            {stats.unassigned}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4">
+          <p className="text-xs text-indigo-800">Active / In Progress</p>
+          <p className="mt-1 text-xl font-semibold text-indigo-900">
+            {stats.active}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+          <p className="text-xs text-emerald-800">Completed</p>
+          <p className="mt-1 text-xl font-semibold text-emerald-900">
+            {stats.completed}
+          </p>
+        </div>
+      </div>
 
       {message ? (
-        <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-800">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
           {message}
         </div>
       ) : null}
 
       {error ? (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
         </div>
       ) : null}
 
       {loading ? (
-        <p className="mt-6 text-sm text-gray-600">Loading jobs...</p>
+        <p className="text-sm text-gray-600">Loading jobs...</p>
       ) : filteredJobs.length === 0 ? (
-        <div className="mt-6 rounded-xl border border-gray-200 p-6 text-sm text-gray-600">
-          No jobs found.
+        <div className="rounded-2xl border border-gray-200 p-6 text-sm text-gray-600">
+          No jobs match the current filter.
         </div>
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-xl border border-gray-200">
-          <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="bg-gray-50 text-gray-700">
+        <div className="overflow-x-auto rounded-2xl border border-gray-200">
+          <table className="w-full min-w-[1060px] text-left text-sm">
+            <thead className="bg-gray-50 text-xs uppercase text-gray-600">
               <tr>
-                <th className="px-4 py-3">Job No</th>
-                <th className="px-4 py-3">Request</th>
+                <th className="px-4 py-3">Job</th>
+                <th className="px-4 py-3">Service & Request</th>
                 <th className="px-4 py-3">Customer</th>
+                <th className="px-4 py-3">Worker</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Assign Worker</th>
                 <th className="px-4 py-3">Action</th>
               </tr>
             </thead>
             <tbody>
-              {filteredJobs.map((job) => (
-                <tr key={job.id} className="border-t border-gray-200">
-                  <td className="px-4 py-3 font-medium">{job.jobNumber}</td>
-                  <td className="px-4 py-3">
-                    {job.request.reference}
-                    {job.request.service?.name
-                      ? ` - ${job.request.service.name}`
-                      : ""}
-                  </td>
-                  <td className="px-4 py-3">{job.request.customerName}</td>
-                  <td className="px-4 py-3">{job.status}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={assignMap[job.id] ?? ""}
-                        onChange={(e) =>
-                          setAssignMap((prev) => ({
-                            ...prev,
-                            [job.id]: e.target.value,
-                          }))
+              {filteredJobs.map((j) => {
+                const jobCode =
+                  j.jobNumber || `JOB-${j.id.slice(-6).toUpperCase()}`;
+                const custLabel =
+                  j.request?.customerName?.trim() ||
+                  j.request?.customerPhone ||
+                  "-";
+                const workerLabel = j.worker
+                  ? j.worker.name?.trim() || j.worker.phone
+                  : "Unassigned";
+
+                return (
+                  <tr key={j.id} className="border-t border-gray-200">
+                    <td className="px-4 py-3">
+                      <p className="font-mono text-xs font-semibold text-gray-900">
+                        {jobCode}
+                      </p>
+                      <p className="mt-0.5 text-xs text-gray-500">
+                        {new Date(j.createdAt).toLocaleDateString()}
+                      </p>
+                    </td>
+
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-gray-900">
+                        {j.request?.service?.name ?? "Service Job"}
+                      </p>
+                      <p className="font-mono text-xs text-gray-500">
+                        {j.request?.reference ?? "-"}
+                      </p>
+                    </td>
+
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-gray-900">{custLabel}</p>
+                      {j.request?.customerPhone ? (
+                        <p className="text-xs text-gray-500">
+                          {j.request.customerPhone}
+                        </p>
+                      ) : null}
+                    </td>
+
+                    <td className="px-4 py-3">
+                      <p
+                        className={
+                          j.worker
+                            ? "font-medium text-gray-900"
+                            : "text-xs italic text-gray-400"
                         }
-                        className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs"
                       >
-                        <option value="">Select worker</option>
-                        {workers.map((w) => (
-                          <option key={w.id} value={w.id}>
-                            {w.name ?? w.phone}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        disabled={assigningId === job.id}
-                        onClick={() => handleAssign(job.id)}
-                        className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50"
+                        {workerLabel}
+                      </p>
+                      {j.worker?.phone ? (
+                        <p className="text-xs text-gray-500">
+                          {j.worker.phone}
+                        </p>
+                      ) : null}
+                    </td>
+
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${getJobBadgeClass(
+                          j.status
+                        )}`}
                       >
-                        {assigningId === job.id ? "Assigning..." : "Assign"}
-                      </button>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Link
-                      href={`/jobs/${job.id}`}
-                      className="text-indigo-600 hover:underline"
-                    >
-                      View
-                    </Link>
-                  </td>
-                </tr>
-              ))}
+                        {j.status}
+                      </span>
+                    </td>
+
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={selectedWorkers[j.id] ?? ""}
+                          onChange={(e) =>
+                            setSelectedWorkers((prev) => ({
+                              ...prev,
+                              [j.id]: e.target.value,
+                            }))
+                          }
+                          className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs"
+                        >
+                          <option value="">Select worker</option>
+                          {workers.map((w) => (
+                            <option key={w.id} value={w.id}>
+                              {w.name ? `${w.name} (${w.phone})` : w.phone}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          disabled={assigningJobId === j.id}
+                          onClick={() => handleAssignWorker(j.id)}
+                          className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+                        >
+                          {assigningJobId === j.id ? "..." : "Assign"}
+                        </button>
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-3">
+                      <Link
+                        href={`/jobs/${j.id}`}
+                        className="font-medium text-indigo-600 hover:underline"
+                      >
+                        View
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

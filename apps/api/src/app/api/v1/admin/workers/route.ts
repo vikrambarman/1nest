@@ -2,10 +2,7 @@ import { NextResponse } from "next/server";
 import { ok, fail } from "@/lib/api-response";
 import { hasAdminAccess } from "@/lib/admin-key";
 import { handleApiError } from "@/lib/error-handler";
-import {
-  getWorkers,
-  createWorker,
-} from "@/modules/workers/worker.service";
+import { prisma } from "@1nest/db";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +15,57 @@ export async function GET(request: Request) {
       );
     }
 
-    const workers = await getWorkers();
+    const url = new URL(request.url);
+    const search = url.searchParams.get("search")?.trim() ?? "";
+
+    const workers = await prisma.user.findMany({
+      where: {
+        role: "WORKER",
+        ...(search
+          ? {
+              OR: [
+                { name: { contains: search, mode: "insensitive" } },
+                { phone: { contains: search, mode: "insensitive" } },
+                { email: { contains: search, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        email: true,
+        role: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: {
+          select: {
+            jobs: true,
+            collectedPayments: true,
+            settlements: true,
+          },
+        },
+        jobs: {
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            status: true,
+          },
+        },
+        collectedPayments: {
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            amount: true,
+            method: true,
+            status: true,
+          },
+        },
+      },
+    });
 
     return NextResponse.json(ok(workers));
   } catch (error) {
@@ -36,9 +83,49 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const worker = await createWorker(body);
+    const phone = String(body?.phone ?? "").trim();
+    const name = typeof body?.name === "string" ? body.name.trim() : null;
+    const email = typeof body?.email === "string" ? body.email.trim() : null;
 
-    return NextResponse.json(ok(worker, "Worker created"), {
+    if (!phone || phone.length < 10) {
+      return NextResponse.json(
+        fail("VALIDATION_ERROR", "Valid phone number is required"),
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.user.findFirst({
+      where: { phone },
+      select: { id: true },
+    });
+
+    if (existing) {
+      return NextResponse.json(
+        fail("CONFLICT", "User with this phone already exists"),
+        { status: 409 }
+      );
+    }
+
+    const created = await prisma.user.create({
+      data: {
+        phone,
+        name: name || null,
+        email: email || null,
+        role: "WORKER",
+      },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        email: true,
+        role: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    return NextResponse.json(ok(created, "Worker created"), {
       status: 201,
     });
   } catch (error) {
