@@ -27,7 +27,11 @@ export async function apiRequest<T>(
   const json = await response.json();
 
   if (!json.success) {
-    throw new Error(json.error?.message ?? "Request failed");
+    const detailsText = json.error?.details
+      ? ` — ${JSON.stringify(json.error.details)}`
+      : "";
+    console.error("API Error:", json.error);
+    throw new Error(`${json.error?.message ?? "Request failed"}${detailsText}`);
   }
 
   return json.data as T;

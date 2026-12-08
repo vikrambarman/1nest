@@ -83,7 +83,18 @@ export default function CustomerDashboardScreen() {
             Search categories, check pricing, and submit a new service request.
           </Text>
         </TouchableOpacity>
-
+        <TouchableOpacity
+          style={styles.actionCard}
+          onPress={() => router.push("/requests")}
+        >
+          <View style={styles.cardHeaderRow}>
+            <Text style={styles.actionTitle}>My Requests</Text>
+            <Text style={styles.badgeIndigo}>Track</Text>
+          </View>
+          <Text style={styles.actionDesc}>
+            View your submitted service requests, status updates, and request details.
+          </Text>
+        </TouchableOpacity>
         <TouchableOpacity
           style={styles.actionCard}
           onPress={() => router.push("/payables")}
