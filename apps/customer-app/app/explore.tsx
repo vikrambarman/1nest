@@ -1,180 +1,414 @@
-import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+  ActivityIndicator,
+  Alert,
+  RefreshControl,
+} from "react-native";
+import { useRouter } from "expo-router";
+import { ScreenContainer } from "@/components/ScreenContainer";
+import { useAuth } from "@/lib/auth";
+import {
+  createServiceBookingRequest,
+  fetchCategories,
+  fetchServices,
+  type ServiceCategoryItem,
+  type ServiceCatalogItem,
+} from "@/lib/services";
 
-import { ExternalLink } from '@/components/external-link';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Collapsible } from '@/components/ui/collapsible';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+export default function ExploreScreen() {
+  const router = useRouter();
+  const { user, token } = useAuth();
 
-export default function TabTwoScreen() {
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = {
-    ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
-  };
-  const theme = useTheme();
+  const [categories, setCategories] = useState<ServiceCategoryItem[]>([]);
+  const [services, setServices] = useState<ServiceCatalogItem[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const contentPlatformStyle = Platform.select({
-    android: {
-      paddingTop: insets.top,
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      paddingBottom: insets.bottom,
-    },
-    web: {
-      paddingTop: Spacing.six,
-      paddingBottom: Spacing.four,
-    },
-  });
+  const [selectedService, setSelectedService] =
+    useState<ServiceCatalogItem | null>(null);
+  const [customerName, setCustomerName] = useState(user?.name ?? "");
+  const [customerPhone, setCustomerPhone] = useState(user?.phone ?? "");
+  const [customerAddress, setCustomerAddress] = useState("");
+  const [notes, setNotes] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (user?.name && !customerName) setCustomerName(user.name);
+    if (user?.phone && !customerPhone) setCustomerPhone(user.phone);
+  }, [user, customerName, customerPhone]);
+
+  const loadCatalog = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [catList, srvList] = await Promise.all([
+        fetchCategories(token).catch(() => []),
+        fetchServices({
+          token,
+          category: selectedCategory,
+          q: searchQuery,
+        }).catch(() => []),
+      ]);
+      setCategories(catList);
+      setServices(srvList);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [token, selectedCategory, searchQuery]);
+
+  useEffect(() => {
+    loadCatalog();
+  }, [loadCatalog]);
+
+  const filteredServices = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return services.filter((srv) => {
+      const catKey =
+        srv.category?.slug ?? srv.category?.name ?? srv.categoryId ?? "";
+      const categoryMatch =
+        selectedCategory === "ALL" ||
+        catKey.toLowerCase() === selectedCategory.toLowerCase() ||
+        srv.category?.name?.toLowerCase() === selectedCategory.toLowerCase();
+
+      const queryMatch =
+        !q ||
+        srv.name.toLowerCase().includes(q) ||
+        (srv.description ?? "").toLowerCase().includes(q) ||
+        (srv.category?.name ?? "").toLowerCase().includes(q);
+
+      return categoryMatch && queryMatch;
+    });
+  }, [services, selectedCategory, searchQuery]);
+
+  async function handleSubmitRequest() {
+    if (!selectedService) return;
+    if (!customerName.trim() || customerPhone.trim().length < 10) {
+      Alert.alert("Error", "Please enter valid name and 10-digit mobile number");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await createServiceBookingRequest(
+        {
+          serviceId: selectedService.id,
+          serviceSlug: selectedService.slug,
+          customerName: customerName.trim(),
+          customerPhone: customerPhone.trim(),
+          customerAddress: customerAddress.trim(),
+          notes: notes.trim(),
+        },
+        token
+      );
+
+      Alert.alert(
+        "Request Submitted",
+        `Service request created for ${selectedService.name}.`
+      );
+      setSelectedService(null);
+      setCustomerAddress("");
+      setNotes("");
+      router.push("/dashboard");
+    } catch (error) {
+      Alert.alert(
+        "Request Failed",
+        error instanceof Error ? error.message : "Unable to submit request"
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
-    <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.background }]}
-      contentInset={insets}
-      contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}>
-      <ThemedView style={styles.container}>
-        <ThemedView style={styles.titleContainer}>
-          <ThemedText type="subtitle">Explore</ThemedText>
-          <ThemedText style={styles.centerText} themeColor="textSecondary">
-            This starter app includes example{'\n'}code to help you get started.
-          </ThemedText>
+    <ScreenContainer backgroundColor="#f9fafb">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              loadCatalog();
+            }}
+          />
+        }
+      >
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()}>
+            <Text style={styles.back}>← Back</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push("/payables")}>
+            <Text style={styles.back}>Payables</Text>
+          </TouchableOpacity>
+        </View>
 
-          <ExternalLink href="https://docs.expo.dev" asChild>
-            <Pressable style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView type="backgroundElement" style={styles.linkButton}>
-                <ThemedText type="link">Expo documentation</ThemedText>
-                <SymbolView
-                  tintColor={theme.text}
-                  name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
-                  size={12}
-                />
-              </ThemedView>
-            </Pressable>
-          </ExternalLink>
-        </ThemedView>
+        <Text style={styles.title}>Explore Services</Text>
+        <Text style={styles.subtitle}>
+          Browse categories, pick a service, and book a request.
+        </Text>
 
-        <ThemedView style={styles.sectionsWrapper}>
-          <Collapsible title="File-based routing">
-            <ThemedText type="small">
-              This app has two screens: <ThemedText type="code">src/app/index.tsx</ThemedText> and{' '}
-              <ThemedText type="code">src/app/explore.tsx</ThemedText>
-            </ThemedText>
-            <ThemedText type="small">
-              The layout file in <ThemedText type="code">src/app/_layout.tsx</ThemedText> sets up
-              the tab navigator.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/router/introduction">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search services..."
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+        />
 
-          <Collapsible title="Android, iOS, and web support">
-            <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
-              <ThemedText type="small">
-                You can open this project on Android, iOS, and the web. To open the web version,
-                press <ThemedText type="smallBold">w</ThemedText> in the terminal running this
-                project.
-              </ThemedText>
-              <Image
-                source={require('@/assets/images/tutorial-web.png')}
-                style={styles.imageTutorial}
-              />
-            </ThemedView>
-          </Collapsible>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.chipRow}
+        >
+          <TouchableOpacity
+            style={[
+              styles.chip,
+              selectedCategory === "ALL" && styles.chipActive,
+            ]}
+            onPress={() => setSelectedCategory("ALL")}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                selectedCategory === "ALL" && styles.chipTextActive,
+              ]}
+            >
+              All
+            </Text>
+          </TouchableOpacity>
 
-          <Collapsible title="Images">
-            <ThemedText type="small">
-              For static images, you can use the <ThemedText type="code">@2x</ThemedText> and{' '}
-              <ThemedText type="code">@3x</ThemedText> suffixes to provide files for different
-              screen densities.
-            </ThemedText>
-            <Image source={require('@/assets/images/react-logo.png')} style={styles.imageReact} />
-            <ExternalLink href="https://reactnative.dev/docs/images">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+          {categories.map((cat) => {
+            const key = cat.slug ?? cat.name;
+            const active = selectedCategory === key;
+            return (
+              <TouchableOpacity
+                key={cat.id}
+                style={[styles.chip, active && styles.chipActive]}
+                onPress={() => setSelectedCategory(key)}
+              >
+                <Text
+                  style={[styles.chipText, active && styles.chipTextActive]}
+                >
+                  {cat.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
 
-          <Collapsible title="Light and dark mode components">
-            <ThemedText type="small">
-              This template has light and dark mode support. The{' '}
-              <ThemedText type="code">useColorScheme()</ThemedText> hook lets you inspect what the
-              user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+        {selectedService ? (
+          <View style={styles.bookingCard}>
+            <View style={styles.bookingTop}>
+              <Text style={styles.bookingTitle}>
+                Book: {selectedService.name}
+              </Text>
+              <TouchableOpacity onPress={() => setSelectedService(null)}>
+                <Text style={styles.cancelText}>Close</Text>
+              </TouchableOpacity>
+            </View>
 
-          <Collapsible title="Animations">
-            <ThemedText type="small">
-              This template includes an example of an animated component. The{' '}
-              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> component uses
-              the powerful <ThemedText type="code">react-native-reanimated</ThemedText> library to
-              animate opening this hint.
-            </ThemedText>
-          </Collapsible>
-        </ThemedView>
-        {Platform.OS === 'web' && <WebBadge />}
-      </ThemedView>
-    </ScrollView>
+            <TextInput
+              style={styles.input}
+              placeholder="Customer Name"
+              value={customerName}
+              onChangeText={setCustomerName}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Mobile Number"
+              keyboardType="phone-pad"
+              value={customerPhone}
+              onChangeText={setCustomerPhone}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Service Address"
+              value={customerAddress}
+              onChangeText={setCustomerAddress}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Notes / Preferred Slot (optional)"
+              value={notes}
+              onChangeText={setNotes}
+            />
+
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              disabled={submitting}
+              onPress={handleSubmitRequest}
+            >
+              <Text style={styles.primaryBtnText}>
+                {submitting ? "Submitting..." : "Submit Request"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {loading ? (
+          <ActivityIndicator
+            size="large"
+            color="#4f46e5"
+            style={{ marginTop: 24 }}
+          />
+        ) : filteredServices.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyText}>No services found.</Text>
+          </View>
+        ) : (
+          filteredServices.map((srv) => {
+            const displayPrice = srv.basePrice ?? srv.price;
+            return (
+              <View key={srv.id} style={styles.card}>
+                <View style={styles.cardTop}>
+                  <Text style={styles.serviceName}>{srv.name}</Text>
+                  {srv.category?.name ? (
+                    <Text style={styles.catBadge}>{srv.category.name}</Text>
+                  ) : null}
+                </View>
+
+                {srv.description ? (
+                  <Text style={styles.desc}>{srv.description}</Text>
+                ) : null}
+
+                <View style={styles.cardFooter}>
+                  <Text style={styles.price}>
+                    {displayPrice != null ? `₹${String(displayPrice)}` : "Estimate"}
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.bookBtn}
+                    onPress={() => setSelectedService(srv)}
+                  >
+                    <Text style={styles.bookBtnText}>Request Service</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })
+        )}
+      </ScrollView>
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollView: {
-    flex: 1,
+  content: { padding: 20, paddingBottom: 36 },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 12,
   },
-  contentContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
+  back: { color: "#4f46e5", fontWeight: "600" },
+  title: { fontSize: 24, fontWeight: "bold", color: "#111827" },
+  subtitle: { marginTop: 4, fontSize: 13, color: "#6b7280" },
+  searchInput: {
+    marginTop: 14,
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: "#111827",
   },
-  container: {
-    maxWidth: MaxContentWidth,
-    flexGrow: 1,
+  chipRow: { marginTop: 12, marginBottom: 8 },
+  chip: {
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    marginRight: 8,
   },
-  titleContainer: {
-    gap: Spacing.three,
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.six,
+  chipActive: { backgroundColor: "#4f46e5", borderColor: "#4f46e5" },
+  chipText: { color: "#374151", fontWeight: "600", fontSize: 12 },
+  chipTextActive: { color: "#ffffff" },
+  card: {
+    backgroundColor: "#ffffff",
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
   },
-  centerText: {
-    textAlign: 'center',
+  cardTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
   },
-  pressed: {
-    opacity: 0.7,
+  serviceName: { fontSize: 16, fontWeight: "700", color: "#111827", flex: 1 },
+  catBadge: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#4f46e5",
+    backgroundColor: "#eef2ff",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
-  linkButton: {
-    flexDirection: 'row',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    justifyContent: 'center',
-    gap: Spacing.one,
-    alignItems: 'center',
+  desc: { marginTop: 6, fontSize: 13, color: "#6b7280", lineHeight: 18 },
+  cardFooter: {
+    marginTop: 12,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
-  sectionsWrapper: {
-    gap: Spacing.five,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
+  price: { fontSize: 15, fontWeight: "bold", color: "#111827" },
+  bookBtn: {
+    backgroundColor: "#4f46e5",
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
   },
-  collapsibleContent: {
-    alignItems: 'center',
+  bookBtnText: { color: "#ffffff", fontWeight: "600", fontSize: 13 },
+  bookingCard: {
+    marginTop: 12,
+    backgroundColor: "#ffffff",
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#4f46e5",
   },
-  imageTutorial: {
-    width: '100%',
-    aspectRatio: 296 / 171,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
+  bookingTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 10,
   },
-  imageReact: {
-    width: 100,
-    height: 100,
-    alignSelf: 'center',
+  bookingTitle: { fontSize: 15, fontWeight: "700", color: "#111827" },
+  cancelText: { color: "#dc2626", fontWeight: "600", fontSize: 13 },
+  input: {
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 10,
+    backgroundColor: "#ffffff",
   },
+  primaryBtn: {
+    backgroundColor: "#4f46e5",
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  primaryBtnText: { color: "#ffffff", fontWeight: "600" },
+  emptyCard: {
+    marginTop: 16,
+    backgroundColor: "#ffffff",
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+  },
+  emptyText: { color: "#6b7280", fontSize: 13 },
 });

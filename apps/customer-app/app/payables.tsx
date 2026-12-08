@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { ScreenContainer } from "@/components/ScreenContainer";
 import { useAuth } from "@/lib/auth";
 import {
   buildPayables,
@@ -28,7 +29,7 @@ export default function PayablesScreen() {
 
   const [payables, setPayables] = useState<PayableItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [paying, setPaying] = useState(false);
+  const [payingKey, setPayingKey] = useState<string | null>(null);
 
   const loadPayables = useCallback(async () => {
     if (!token) return;
@@ -61,7 +62,7 @@ export default function PayablesScreen() {
   }, [loadPayables]);
 
   async function handlePay(item: PayableItem) {
-    if (!token || !user) return;
+    if (!token || !user || payingKey) return;
 
     const keyId = process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID;
 
@@ -70,7 +71,7 @@ export default function PayablesScreen() {
       return;
     }
 
-    setPaying(true);
+    setPayingKey(item.key);
 
     try {
       const payment = await createCustomerPayment(token, {
@@ -110,53 +111,67 @@ export default function PayablesScreen() {
         error instanceof Error ? error.message : "Payment failed"
       );
     } finally {
-      setPaying(false);
+      setPayingKey(null);
     }
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={styles.back}>← Back</Text>
-        </TouchableOpacity>
+    <ScreenContainer backgroundColor="#f9fafb">
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()}>
+            <Text style={styles.back}>← Back</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => router.push("/payments")}>
-          <Text style={styles.back}>Payments</Text>
-        </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push("/payments")}>
+            <Text style={styles.back}>Payments</Text>
+          </TouchableOpacity>
+        </View>
+
+        <Text style={styles.title}>Payables</Text>
+
+        {loading ? (
+          <ActivityIndicator
+            size="large"
+            color="#4f46e5"
+            style={{ marginTop: 24 }}
+          />
+        ) : payables.length === 0 ? (
+          <Text style={styles.empty}>No pending payments.</Text>
+        ) : (
+          <FlatList
+            data={payables}
+            keyExtractor={(item) => item.key}
+            contentContainerStyle={{ paddingBottom: 24 }}
+            renderItem={({ item }) => {
+              const isItemPaying = payingKey === item.key;
+              const isAnyPaying = payingKey !== null;
+
+              return (
+                <View style={styles.card}>
+                  <Text style={styles.itemTitle}>{item.title}</Text>
+                  <Text style={styles.itemSubtitle}>{item.subtitle}</Text>
+                  <Text style={styles.amount}>₹{item.amount}</Text>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.payButton,
+                      isAnyPaying && !isItemPaying && styles.disabledButton,
+                    ]}
+                    disabled={isAnyPaying}
+                    onPress={() => handlePay(item)}
+                  >
+                    <Text style={styles.payButtonText}>
+                      {isItemPaying ? "Processing..." : "Pay Now"}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            }}
+          />
+        )}
       </View>
-
-      <Text style={styles.title}>Payables</Text>
-
-      {loading ? (
-        <ActivityIndicator size="large" style={{ marginTop: 24 }} />
-      ) : payables.length === 0 ? (
-        <Text style={styles.empty}>No pending payments.</Text>
-      ) : (
-        <FlatList
-          data={payables}
-          keyExtractor={(item) => item.key}
-          contentContainerStyle={{ paddingBottom: 24 }}
-          renderItem={({ item }) => (
-            <View style={styles.card}>
-              <Text style={styles.itemTitle}>{item.title}</Text>
-              <Text style={styles.itemSubtitle}>{item.subtitle}</Text>
-              <Text style={styles.amount}>₹{item.amount}</Text>
-
-              <TouchableOpacity
-                style={styles.payButton}
-                disabled={paying}
-                onPress={() => handlePay(item)}
-              >
-                <Text style={styles.payButtonText}>
-                  {paying ? "Processing..." : "Pay Now"}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        />
-      )}
-    </View>
+    </ScreenContainer>
   );
 }
 
@@ -173,10 +188,12 @@ const styles = StyleSheet.create({
   },
   back: {
     color: "#4f46e5",
+    fontWeight: "600",
   },
   title: {
     fontSize: 24,
     fontWeight: "bold",
+    color: "#111827",
   },
   card: {
     backgroundColor: "#ffffff",
@@ -189,6 +206,7 @@ const styles = StyleSheet.create({
   itemTitle: {
     fontSize: 16,
     fontWeight: "600",
+    color: "#111827",
   },
   itemSubtitle: {
     marginTop: 4,
@@ -198,6 +216,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 18,
     fontWeight: "bold",
+    color: "#111827",
   },
   payButton: {
     marginTop: 12,
@@ -205,6 +224,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: "center",
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
   payButtonText: {
     color: "#ffffff",

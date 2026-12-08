@@ -1,197 +1,289 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React from "react";
 import {
   View,
   Text,
-  FlatList,
   TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
+  ScrollView,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { ScreenContainer } from "@/components/ScreenContainer";
 import { useAuth } from "@/lib/auth";
-import { apiRequest } from "@/lib/api";
 
-type CustomerRequest = {
-  id: string;
-  reference: string;
-  status: string;
-  createdAt: string;
-  service: {
-    name: string;
-    slug: string;
-  };
-};
-
-export default function DashboardScreen() {
+export default function CustomerDashboardScreen() {
   const router = useRouter();
-  const { user, token, logout } = useAuth();
+  const { user } = useAuth();
 
-  const [requests, setRequests] = useState<CustomerRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const loadRequests = useCallback(async () => {
-    if (!token) {
-      return;
+  function handleBack() {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/home");
     }
-
-    setLoading(true);
-    setError("");
-
-    try {
-      const data = await apiRequest<CustomerRequest[]>(
-        "/api/v1/customer/requests",
-        { token }
-      );
-
-      setRequests(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load requests");
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
-
-  useEffect(() => {
-    loadRequests();
-  }, [loadRequests]);
-
-  async function handleLogout() {
-    await logout();
-    router.replace("/login");
   }
 
-  if (!user) {
-    return null;
-  }
+  const displayName = user?.name?.trim() || "Customer";
+  const initial = displayName.charAt(0).toUpperCase() || "C";
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.actions}>
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => router.push("/payables")}
-          >
-            <Text style={styles.actionText}>Payables</Text>
+    <ScreenContainer backgroundColor="#f9fafb">
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.topRow}>
+          <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
+            <Text style={styles.backText}>← Back</Text>
           </TouchableOpacity>
-
+          <Text style={styles.headerTitle}>Dashboard</Text>
           <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => router.push("/payments")}
+            onPress={() => router.push("/explore")}
+            style={styles.topActionBtn}
           >
-            <Text style={styles.actionText}>Payments</Text>
+            <Text style={styles.topActionText}>Explore</Text>
           </TouchableOpacity>
         </View>
-        <Text style={styles.title}>My Requests</Text>
 
-        <TouchableOpacity onPress={handleLogout}>
-          <Text style={styles.logout}>Logout</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Text style={styles.subtitle}>
-        Welcome, {user.name ?? user.phone}
-      </Text>
-
-      {loading ? (
-        <ActivityIndicator size="large" style={{ marginTop: 24 }} />
-      ) : error ? (
-        <Text style={styles.error}>{error}</Text>
-      ) : requests.length === 0 ? (
-        <Text style={styles.empty}>No requests found.</Text>
-      ) : (
-        <FlatList
-          data={requests}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingBottom: 24 }}
-          renderItem={({ item }) => (
-            <View style={styles.card}>
-              <Text style={styles.reference}>{item.reference}</Text>
-              <Text style={styles.service}>{item.service.name}</Text>
-              <Text style={styles.status}>{item.status}</Text>
-              <Text style={styles.date}>
-                {new Date(item.createdAt).toLocaleString()}
-              </Text>
+        <View style={styles.heroCard}>
+          <View style={styles.heroRow}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{initial}</Text>
             </View>
-          )}
-        />
-      )}
-    </View>
+            <View style={styles.heroInfo}>
+              <Text style={styles.heroBadge}>1NEST CUSTOMER</Text>
+              <Text style={styles.heroName}>{displayName}</Text>
+              <Text style={styles.heroSub}>{user?.phone ?? "Verified Account"}</Text>
+            </View>
+          </View>
+
+          <View style={styles.heroFooter}>
+            <TouchableOpacity
+              style={styles.heroPrimaryBtn}
+              onPress={() => router.push("/explore")}
+            >
+              <Text style={styles.heroPrimaryBtnText}>+ Book a Service</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.heroSecondaryBtn}
+              onPress={() => router.push("/payables")}
+            >
+              <Text style={styles.heroSecondaryBtnText}>Payables</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>Quick Actions</Text>
+
+        <TouchableOpacity
+          style={styles.actionCard}
+          onPress={() => router.push("/explore")}
+        >
+          <View style={styles.cardHeaderRow}>
+            <Text style={styles.actionTitle}>Explore Services</Text>
+            <Text style={styles.badgeIndigo}>Browse</Text>
+          </View>
+          <Text style={styles.actionDesc}>
+            Search categories, check pricing, and submit a new service request.
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.actionCard}
+          onPress={() => router.push("/payables")}
+        >
+          <View style={styles.cardHeaderRow}>
+            <Text style={styles.actionTitle}>Pending Payables</Text>
+            <Text style={styles.badgeAmber}>Due</Text>
+          </View>
+          <Text style={styles.actionDesc}>
+            Review open requests or estimates and complete payment via Razorpay.
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.actionCard}
+          onPress={() => router.push("/payments")}
+        >
+          <View style={styles.cardHeaderRow}>
+            <Text style={styles.actionTitle}>Payment History & Receipts</Text>
+            <Text style={styles.badgeGreen}>Records</Text>
+          </View>
+          <Text style={styles.actionDesc}>
+            Inspect past transactions, payment status, and itemized receipts.
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  content: {
     padding: 20,
-    backgroundColor: "#f9fafb",
+    paddingBottom: 36,
   },
-  header: {
+  topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    marginBottom: 16,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: "bold",
+  backBtn: {
+    paddingVertical: 4,
+    paddingRight: 8,
   },
-  subtitle: {
-    marginTop: 4,
-    color: "#4b5563",
-  },
-  logout: {
-    color: "#dc2626",
-    fontWeight: "600",
-  },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
-  reference: {
+  backText: {
     color: "#4f46e5",
     fontWeight: "600",
+    fontSize: 14,
   },
-  service: {
-    fontSize: 16,
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#111827",
+  },
+  topActionBtn: {
+    backgroundColor: "#eef2ff",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  topActionText: {
+    color: "#4f46e5",
     fontWeight: "600",
-    marginTop: 4,
-  },
-  status: {
-    marginTop: 4,
-    color: "#6b7280",
-  },
-  date: {
-    marginTop: 4,
     fontSize: 12,
-    color: "#9ca3af",
   },
-  error: {
-    marginTop: 16,
-    color: "#dc2626",
+  heroCard: {
+    backgroundColor: "#4f46e5",
+    borderRadius: 20,
+    padding: 18,
+    marginBottom: 20,
   },
-  empty: {
+  heroRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#6366f1",
+    borderWidth: 1,
+    borderColor: "#a5b4fc",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 14,
+  },
+  avatarText: {
+    color: "#ffffff",
+    fontSize: 20,
+    fontWeight: "bold",
+  },
+  heroInfo: {
+    flex: 1,
+  },
+  heroBadge: {
+    color: "#c7d2fe",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.8,
+  },
+  heroName: {
+    color: "#ffffff",
+    fontSize: 20,
+    fontWeight: "bold",
+    marginTop: 2,
+  },
+  heroSub: {
+    color: "#e0e7ff",
+    fontSize: 13,
+    marginTop: 2,
+  },
+  heroFooter: {
+    flexDirection: "row",
+    gap: 10,
     marginTop: 16,
+  },
+  heroPrimaryBtn: {
+    flex: 1,
+    backgroundColor: "#ffffff",
+    paddingVertical: 11,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  heroPrimaryBtnText: {
+    color: "#4f46e5",
+    fontWeight: "700",
+    fontSize: 13,
+  },
+  heroSecondaryBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#a5b4fc",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  heroSecondaryBtnText: {
+    color: "#ffffff",
+    fontWeight: "600",
+    fontSize: 13,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#111827",
+    marginBottom: 10,
+  },
+  actionCard: {
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+  },
+  cardHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
+  actionTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#111827",
+    flex: 1,
+  },
+  actionDesc: {
+    fontSize: 13,
     color: "#6b7280",
+    marginTop: 5,
+    lineHeight: 18,
   },
-  actions: {
-  flexDirection: "row",
-  gap: 12,
-  marginTop: 16,
-},
-actionCard: {
-  flex: 1,
-  backgroundColor: "#4f46e5",
-  borderRadius: 12,
-  paddingVertical: 14,
-  alignItems: "center",
-},
-actionText: {
-  color: "#ffffff",
-  fontWeight: "600",
-},
+  badgeIndigo: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#4f46e5",
+    backgroundColor: "#eef2ff",
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  badgeAmber: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#b45309",
+    backgroundColor: "#fef3c7",
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  badgeGreen: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#15803d",
+    backgroundColor: "#dcfce7",
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
 });
