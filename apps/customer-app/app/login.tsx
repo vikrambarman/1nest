@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -6,12 +6,19 @@ import {
   TouchableOpacity,
   StyleSheet,
   Alert,
+  Platform,
+  ScrollView,
+  Keyboard,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth";
+
+const COOLDOWN_SECONDS = 30;
 
 export default function LoginScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { sendOtp, verifyOtp } = useAuth();
 
   const [step, setStep] = useState<"phone" | "otp">("phone");
@@ -20,31 +27,75 @@ export default function LoginScreen() {
   const [name, setName] = useState("");
   const [devCode, setDevCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const [cooldownSec, setCooldownSec] = useState(0);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent =
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent =
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height ?? 0);
+    });
+
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const timer = setInterval(() => {
+      setCooldownSec((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldownSec]);
 
   async function handleSendOtp() {
-    if (phone.length < 10) {
+    const cleanPhone = phone.trim();
+    if (cleanPhone.length < 10) {
       Alert.alert("Error", "Enter valid mobile number");
       return;
     }
 
+    if (cooldownSec > 0 || loading) return;
+
     setLoading(true);
 
     try {
-      const result = await sendOtp(phone);
+      const result = await sendOtp(cleanPhone);
       setDevCode(result.devCode ?? "");
       setStep("otp");
+      setCooldownSec(COOLDOWN_SECONDS);
     } catch (error) {
-      Alert.alert(
-        "Error",
-        error instanceof Error ? error.message : "Unable to send OTP"
-      );
+      const msg =
+        error instanceof Error ? error.message : "Unable to send OTP";
+      if (msg.includes("OTP_COOLDOWN") || msg.toLowerCase().includes("wait")) {
+        setCooldownSec(COOLDOWN_SECONDS);
+        Alert.alert(
+          "Please Wait",
+          "OTP cooldown active hai. Thodi der baad dubara OTP request karein."
+        );
+      } else {
+        Alert.alert("Error", msg);
+      }
     } finally {
       setLoading(false);
     }
   }
 
   async function handleVerifyOtp() {
-    if (otp.length !== 6) {
+    const cleanPhone = phone.trim();
+    const cleanOtp = otp.trim();
+
+    if (cleanOtp.length !== 6) {
       Alert.alert("Error", "Enter 6 digit OTP");
       return;
     }
@@ -52,7 +103,7 @@ export default function LoginScreen() {
     setLoading(true);
 
     try {
-      await verifyOtp(phone, otp, name || undefined);
+      await verifyOtp(cleanPhone, cleanOtp, name.trim() || undefined);
       router.replace("/dashboard");
     } catch (error) {
       Alert.alert(
@@ -64,80 +115,163 @@ export default function LoginScreen() {
     }
   }
 
+  const sendDisabled = loading || cooldownSec > 0;
+
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={{
+        paddingTop: insets.top + 20,
+        paddingBottom: insets.bottom + keyboardHeight + 48,
+      }}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.badge}>
+        <Text style={styles.badgeText}>1NEST CUSTOMER</Text>
+      </View>
+
       <Text style={styles.title}>1nest Login</Text>
+      <Text style={styles.subtitle}>
+        Sign in with your mobile number to book and track local services.
+      </Text>
 
-      {step === "phone" ? (
-        <>
-          <TextInput
-            style={styles.input}
-            placeholder="Mobile Number"
-            keyboardType="phone-pad"
-            value={phone}
-            onChangeText={setPhone}
-          />
+      <View style={styles.card}>
+        {step === "phone" ? (
+          <>
+            <Text style={styles.label}>Mobile Number</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Mobile Number"
+              placeholderTextColor="#9ca3af"
+              keyboardType="phone-pad"
+              maxLength={15}
+              value={phone}
+              onChangeText={setPhone}
+            />
 
-          <TouchableOpacity
-            style={styles.button}
-            onPress={handleSendOtp}
-            disabled={loading}
-          >
-            <Text style={styles.buttonText}>
-              {loading ? "Sending..." : "Send OTP"}
-            </Text>
-          </TouchableOpacity>
-        </>
-      ) : (
-        <>
-          {devCode ? <Text style={styles.devText}>Dev OTP: {devCode}</Text> : null}
+            <TouchableOpacity
+              style={[styles.button, sendDisabled && styles.disabled]}
+              onPress={handleSendOtp}
+              disabled={sendDisabled}
+            >
+              <Text style={styles.buttonText}>
+                {loading
+                  ? "Sending..."
+                  : cooldownSec > 0
+                    ? `Resend OTP in ${cooldownSec}s`
+                    : "Send OTP"}
+              </Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <>
+            {devCode ? (
+              <View style={styles.devBox}>
+                <Text style={styles.devText}>Dev OTP: {devCode}</Text>
+              </View>
+            ) : null}
 
-          <TextInput
-            style={styles.input}
-            placeholder="OTP"
-            keyboardType="number-pad"
-            maxLength={6}
-            value={otp}
-            onChangeText={setOtp}
-          />
+            <Text style={styles.label}>6-Digit OTP</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter 6-digit OTP"
+              placeholderTextColor="#9ca3af"
+              keyboardType="number-pad"
+              maxLength={6}
+              value={otp}
+              onChangeText={setOtp}
+            />
 
-          <TextInput
-            style={styles.input}
-            placeholder="Your Name"
-            value={name}
-            onChangeText={setName}
-          />
+            <Text style={styles.label}>Your Name (Optional)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Your Name"
+              placeholderTextColor="#9ca3af"
+              value={name}
+              onChangeText={setName}
+            />
 
-          <TouchableOpacity
-            style={styles.button}
-            onPress={handleVerifyOtp}
-            disabled={loading}
-          >
-            <Text style={styles.buttonText}>
-              {loading ? "Verifying..." : "Verify OTP"}
-            </Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.button, loading && styles.disabled]}
+              onPress={handleVerifyOtp}
+              disabled={loading}
+            >
+              <Text style={styles.buttonText}>
+                {loading ? "Verifying..." : "Verify OTP"}
+              </Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => setStep("phone")}>
-            <Text style={styles.link}>Change mobile number</Text>
-          </TouchableOpacity>
-        </>
-      )}
-    </View>
+            <TouchableOpacity
+              style={[styles.secondaryBtn, sendDisabled && styles.disabled]}
+              onPress={handleSendOtp}
+              disabled={sendDisabled}
+            >
+              <Text style={styles.secondaryBtnText}>
+                {cooldownSec > 0 ? `Resend OTP in ${cooldownSec}s` : "Resend OTP"}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                setOtp("");
+                setStep("phone");
+              }}
+            >
+              <Text style={styles.link}>Change mobile number</Text>
+            </TouchableOpacity>
+          </>
+        )}
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 24,
-    justifyContent: "center",
-    backgroundColor: "#ffffff",
+    paddingHorizontal: 24,
+    backgroundColor: "#f9fafb",
+  },
+  badge: {
+    alignSelf: "flex-start",
+    backgroundColor: "#e0e7ff",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginBottom: 10,
+  },
+  badgeText: {
+    color: "#4f46e5",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.5,
   },
   title: {
     fontSize: 28,
     fontWeight: "bold",
-    marginBottom: 24,
+    color: "#111827",
+  },
+  subtitle: {
+    fontSize: 14,
+    color: "#6b7280",
+    marginTop: 6,
+    marginBottom: 20,
+    lineHeight: 20,
+  },
+  card: {
+    backgroundColor: "#ffffff",
+    borderRadius: 18,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#111827",
+    marginBottom: 6,
   },
   input: {
     borderWidth: 1,
@@ -146,6 +280,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginBottom: 16,
+    backgroundColor: "#ffffff",
+    color: "#111827",
+    fontSize: 15,
   },
   button: {
     backgroundColor: "#4f46e5",
@@ -153,17 +290,45 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: "center",
   },
+  secondaryBtn: {
+    backgroundColor: "#eef2ff",
+    borderWidth: 1,
+    borderColor: "#c7d2fe",
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: "center",
+    marginTop: 10,
+  },
+  secondaryBtnText: {
+    color: "#4f46e5",
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  disabled: {
+    opacity: 0.6,
+  },
   buttonText: {
     color: "#ffffff",
     fontWeight: "600",
+    fontSize: 15,
+  },
+  devBox: {
+    backgroundColor: "#fffbeb",
+    borderColor: "#fde68a",
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 12,
   },
   devText: {
-    marginBottom: 12,
     color: "#b45309",
+    fontWeight: "700",
+    fontSize: 13,
   },
   link: {
     marginTop: 16,
     textAlign: "center",
     color: "#4f46e5",
+    fontWeight: "600",
   },
 });

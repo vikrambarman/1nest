@@ -9,12 +9,14 @@ import {
   ScrollView,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth";
 import { apiRequest } from "@/lib/api";
 
 export default function CollectPaymentScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { token } = useAuth();
 
   const [amount, setAmount] = useState("");
@@ -41,7 +43,7 @@ export default function CollectPaymentScreen() {
         body: {
           amount: parsedAmount,
           method,
-          note: note || undefined,
+          note: note.trim() || undefined,
         },
       });
 
@@ -58,7 +60,13 @@ export default function CollectPaymentScreen() {
   }
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={{
+        paddingTop: insets.top + 16,
+        paddingBottom: insets.bottom + 32,
+      }}
+    >
       <TouchableOpacity onPress={() => router.back()}>
         <Text style={styles.back}>← Back</Text>
       </TouchableOpacity>
@@ -72,6 +80,7 @@ export default function CollectPaymentScreen() {
         value={amount}
         onChangeText={setAmount}
         placeholder="0"
+        placeholderTextColor="#9ca3af"
       />
 
       <Text style={styles.label}>Method</Text>
@@ -84,7 +93,14 @@ export default function CollectPaymentScreen() {
           ]}
           onPress={() => setMethod("CASH")}
         >
-          <Text>Cash</Text>
+          <Text
+            style={[
+              styles.methodText,
+              method === "CASH" && styles.methodTextActive,
+            ]}
+          >
+            Cash
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -94,7 +110,14 @@ export default function CollectPaymentScreen() {
           ]}
           onPress={() => setMethod("UPI")}
         >
-          <Text>UPI</Text>
+          <Text
+            style={[
+              styles.methodText,
+              method === "UPI" && styles.methodTextActive,
+            ]}
+          >
+            UPI
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -104,10 +127,11 @@ export default function CollectPaymentScreen() {
         value={note}
         onChangeText={setNote}
         placeholder="Optional note"
+        placeholderTextColor="#9ca3af"
       />
 
       <TouchableOpacity
-        style={styles.submit}
+        style={[styles.submit, loading && styles.disabled]}
         onPress={handleSubmit}
         disabled={loading}
       >
@@ -122,21 +146,24 @@ export default function CollectPaymentScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 20,
+    paddingHorizontal: 20,
     backgroundColor: "#f9fafb",
   },
   back: {
     color: "#0f766e",
+    fontWeight: "600",
     marginBottom: 12,
   },
   title: {
     fontSize: 24,
     fontWeight: "bold",
+    color: "#111827",
     marginBottom: 16,
   },
   label: {
     marginBottom: 6,
     fontWeight: "600",
+    color: "#111827",
   },
   input: {
     borderWidth: 1,
@@ -146,6 +173,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     marginBottom: 16,
     backgroundColor: "#ffffff",
+    color: "#111827",
   },
   methodRow: {
     flexDirection: "row",
@@ -163,6 +191,14 @@ const styles = StyleSheet.create({
   },
   methodActive: {
     backgroundColor: "#0f766e",
+    borderColor: "#0f766e",
+  },
+  methodText: {
+    color: "#111827",
+    fontWeight: "600",
+  },
+  methodTextActive: {
+    color: "#ffffff",
   },
   submit: {
     backgroundColor: "#0f766e",
@@ -170,6 +206,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: "center",
     marginTop: 8,
+  },
+  disabled: {
+    opacity: 0.6,
   },
   submitText: {
     color: "#ffffff",

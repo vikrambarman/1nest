@@ -7,8 +7,10 @@ import {
     ActivityIndicator,
     Alert,
     ScrollView,
+    RefreshControl,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth";
 import { apiRequest } from "@/lib/api";
 
@@ -24,6 +26,7 @@ type WorkerJobDetail = {
         customerPhone: string;
         customerAddress: string | null;
         notes: string | null;
+        formData?: Record<string, unknown> | null;
         service: {
             name: string;
         };
@@ -50,23 +53,26 @@ const statusActions: Record<string, string[]> = {
 export default function JobDetailScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const router = useRouter();
+    const insets = useSafeAreaInsets();
     const { token } = useAuth();
 
     const [job, setJob] = useState<WorkerJobDetail | null>(null);
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
     const [updating, setUpdating] = useState(false);
 
     const loadJob = useCallback(async () => {
-        if (!token || !id) return;
-
-        setLoading(true);
+        if (!token || !id) {
+            setLoading(false);
+            setRefreshing(false);
+            return;
+        }
 
         try {
             const data = await apiRequest<WorkerJobDetail>(
                 `/api/v1/worker/jobs/${id}`,
                 { token }
             );
-
             setJob(data);
         } catch (error) {
             Alert.alert(
@@ -75,6 +81,7 @@ export default function JobDetailScreen() {
             );
         } finally {
             setLoading(false);
+            setRefreshing(false);
         }
     }, [id, token]);
 
@@ -82,7 +89,7 @@ export default function JobDetailScreen() {
         loadJob();
     }, [loadJob]);
 
-    async function updateStatus(status: string) {
+    async function executeStatusUpdate(status: string) {
         if (!token || !id) return;
 
         setUpdating(true);
@@ -105,55 +112,124 @@ export default function JobDetailScreen() {
         }
     }
 
+    function handleStatusPress(status: string) {
+        if (status === "CANCELLED") {
+            Alert.alert(
+                "Cancel Job",
+                "Are you sure you want to mark this job as cancelled?",
+                [
+                    { text: "No", style: "cancel" },
+                    {
+                        text: "Yes, Cancel",
+                        style: "destructive",
+                        onPress: () => executeStatusUpdate(status),
+                    },
+                ]
+            );
+            return;
+        }
+
+        executeStatusUpdate(status);
+    }
+
     if (loading) {
         return (
-            <View style={styles.center}>
-                <ActivityIndicator size="large" />
+            <View
+                style={[
+                    styles.center,
+                    {
+                        paddingTop: insets.top,
+                        paddingBottom: insets.bottom,
+                    },
+                ]}
+            >
+                <ActivityIndicator size="large" color="#0f766e" />
             </View>
         );
     }
 
     if (!job) {
         return (
-            <View style={styles.center}>
+            <View
+                style={[
+                    styles.center,
+                    {
+                        paddingTop: insets.top,
+                        paddingBottom: insets.bottom,
+                    },
+                ]}
+            >
                 <Text>Job not found</Text>
             </View>
         );
     }
 
     const actions = statusActions[job.status] ?? [];
+    const formEntries = Object.entries(job.request?.formData ?? {}).filter(
+        ([, val]) =>
+            val !== undefined && val !== null && String(val).trim() !== ""
+    );
 
     return (
-        <ScrollView style={styles.container}>
+        <ScrollView
+            style={styles.container}
+            contentContainerStyle={{
+                paddingTop: insets.top + 16,
+                paddingBottom: insets.bottom + 32,
+            }}
+            refreshControl={
+                <RefreshControl
+                    refreshing={refreshing}
+                    tintColor="#0f766e"
+                    onRefresh={() => {
+                        setRefreshing(true);
+                        loadJob();
+                    }}
+                />
+            }
+        >
             <TouchableOpacity onPress={() => router.back()}>
                 <Text style={styles.back}>← Back</Text>
             </TouchableOpacity>
 
             <Text style={styles.title}>{job.jobNumber}</Text>
             <Text style={styles.service}>{job.request.service.name}</Text>
-            <Text style={styles.status}>Status: {job.status}</Text>
+            <Text style={styles.status}>
+                Status: {job.status.replaceAll("_", " ")} • Ref: {job.request.reference}
+            </Text>
 
             <View style={styles.card}>
                 <Text style={styles.cardTitle}>Customer</Text>
-                <Text>{job.request.customerName}</Text>
-                <Text>{job.request.customerPhone}</Text>
-
+                <Text style={styles.bodyText}>{job.request.customerName}</Text>
+                <Text style={styles.bodyText}>{job.request.customerPhone}</Text>
                 {job.request.customerAddress ? (
-                    <Text>{job.request.customerAddress}</Text>
+                    <Text style={styles.bodyText}>{job.request.customerAddress}</Text>
                 ) : null}
             </View>
+
+            {formEntries.length > 0 ? (
+                <View style={styles.card}>
+                    <Text style={styles.cardTitle}>Service Details</Text>
+                    {formEntries.map(([key, val]) => (
+                        <View key={key} style={styles.kvRow}>
+                            <Text style={styles.kvKey}>{key}</Text>
+                            <Text style={styles.kvVal}>{String(val)}</Text>
+                        </View>
+                    ))}
+                </View>
+            ) : null}
 
             {job.request.notes ? (
                 <View style={styles.card}>
                     <Text style={styles.cardTitle}>Request Notes</Text>
-                    <Text>{job.request.notes}</Text>
+                    <Text style={styles.bodyText}>{job.request.notes}</Text>
                 </View>
             ) : null}
 
             {job.notes ? (
                 <View style={styles.card}>
                     <Text style={styles.cardTitle}>Job Notes</Text>
-                    <Text>{job.notes}</Text>
+                    <Text style={styles.bodyText}>{job.notes}</Text>
                 </View>
             ) : null}
 
@@ -170,7 +246,7 @@ export default function JobDetailScreen() {
                                     action === "CANCELLED" && styles.cancelButton,
                                 ]}
                                 disabled={updating}
-                                onPress={() => updateStatus(action)}
+                                onPress={() => handleStatusPress(action)}
                             >
                                 <Text
                                     style={[
@@ -209,17 +285,21 @@ export default function JobDetailScreen() {
             <View style={styles.card}>
                 <Text style={styles.cardTitle}>History</Text>
 
-                {job.history.map((item) => (
-                    <View key={item.id} style={styles.historyItem}>
-                        <Text style={styles.historyStatus}>{item.toStatus}</Text>
-
-                        {item.note ? <Text>{item.note}</Text> : null}
-
-                        <Text style={styles.historyDate}>
-                            {new Date(item.createdAt).toLocaleString()}
-                        </Text>
-                    </View>
-                ))}
+                {job.history.length === 0 ? (
+                    <Text style={styles.emptyHistory}>No status updates recorded yet.</Text>
+                ) : (
+                    job.history.map((item) => (
+                        <View key={item.id} style={styles.historyItem}>
+                            <Text style={styles.historyStatus}>
+                                {item.toStatus.replaceAll("_", " ")}
+                            </Text>
+                            {item.note ? <Text style={styles.bodyText}>{item.note}</Text> : null}
+                            <Text style={styles.historyDate}>
+                                {new Date(item.createdAt).toLocaleString()}
+                            </Text>
+                        </View>
+                    ))
+                )}
             </View>
         </ScrollView>
     );
@@ -228,29 +308,35 @@ export default function JobDetailScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        padding: 20,
+        paddingHorizontal: 20,
         backgroundColor: "#f9fafb",
     },
     center: {
         flex: 1,
         justifyContent: "center",
         alignItems: "center",
+        backgroundColor: "#f9fafb",
     },
     back: {
         color: "#0f766e",
+        fontWeight: "600",
         marginBottom: 12,
     },
     title: {
         fontSize: 24,
         fontWeight: "bold",
+        color: "#111827",
     },
     service: {
         fontSize: 16,
+        fontWeight: "600",
+        color: "#111827",
         marginTop: 4,
     },
     status: {
         marginTop: 4,
         color: "#6b7280",
+        fontSize: 13,
     },
     card: {
         backgroundColor: "#ffffff",
@@ -261,8 +347,33 @@ const styles = StyleSheet.create({
         borderColor: "#e5e7eb",
     },
     cardTitle: {
-        fontWeight: "600",
+        fontWeight: "700",
+        color: "#111827",
         marginBottom: 8,
+    },
+    bodyText: {
+        color: "#374151",
+        fontSize: 14,
+        marginTop: 2,
+    },
+    kvRow: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        paddingVertical: 6,
+        borderBottomWidth: 1,
+        borderBottomColor: "#f3f4f6",
+        gap: 12,
+    },
+    kvKey: {
+        fontSize: 13,
+        fontWeight: "600",
+        color: "#4b5563",
+    },
+    kvVal: {
+        fontSize: 13,
+        color: "#111827",
+        flex: 1,
+        textAlign: "right",
     },
     actions: {
         flexDirection: "row",
@@ -291,10 +402,16 @@ const styles = StyleSheet.create({
         marginBottom: 12,
     },
     historyStatus: {
-        fontWeight: "600",
+        fontWeight: "700",
+        color: "#111827",
     },
     historyDate: {
         fontSize: 12,
         color: "#9ca3af",
+        marginTop: 2,
+    },
+    emptyHistory: {
+        fontSize: 13,
+        color: "#6b7280",
     },
 });
