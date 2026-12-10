@@ -163,3 +163,57 @@ export async function createServiceBookingRequest(
     },
   });
 }
+
+
+
+export type CategoryVisualMeta = {
+  icon: string;
+  accentBg: string;
+  accentText: string;
+};
+
+export function getCategoryVisualMeta(
+  nameOrSlug?: string | null
+): CategoryVisualMeta {
+  const key = (nameOrSlug ?? "").toLowerCase();
+
+  if (key.includes("clean") || key.includes("home") || key.includes("maid")) {
+    return { icon: "✦", accentBg: "#ecfdf5", accentText: "#059669" };
+  }
+  if (key.includes("electr") || key.includes("ac") || key.includes("repair")) {
+    return { icon: "⚡", accentBg: "#fef3c7", accentText: "#d97706" };
+  }
+  if (key.includes("plumb") || key.includes("water")) {
+    return { icon: "💧", accentBg: "#eff6ff", accentText: "#2563eb" };
+  }
+  if (key.includes("food") || key.includes("tiffin") || key.includes("kitchen")) {
+    return { icon: "🍽", accentBg: "#fff1f2", accentText: "#e11d48" };
+  }
+  if (key.includes("educat") || key.includes("tutor") || key.includes("skill")) {
+    return { icon: "🎓", accentBg: "#eef2ff", accentText: "#4f46e5" };
+  }
+  if (key.includes("health") || key.includes("care") || key.includes("salon")) {
+    return { icon: "❋", accentBg: "#fdf4ff", accentText: "#a21caf" };
+  }
+
+  return { icon: "◈", accentBg: "#eef2ff", accentText: "#4f46e5" };
+}
+
+export function getTrendingServices(
+  services: ServiceCatalogItem[],
+  limit = 5
+): ServiceCatalogItem[] {
+  if (!Array.isArray(services) || services.length === 0) return [];
+
+  const scored = [...services].sort((a, b) => {
+    const aHasPrice = a.basePrice != null || a.price != null ? 1 : 0;
+    const bHasPrice = b.basePrice != null || b.price != null ? 1 : 0;
+    if (bHasPrice !== aHasPrice) return bHasPrice - aHasPrice;
+
+    const aFields = Array.isArray(a.fields) ? a.fields.length : 0;
+    const bFields = Array.isArray(b.fields) ? b.fields.length : 0;
+    return bFields - aFields;
+  });
+
+  return scored.slice(0, limit);
+}

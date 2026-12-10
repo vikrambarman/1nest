@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   ScrollView,
   Share,
+  Animated,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/ScreenContainer";
@@ -39,6 +40,19 @@ export default function ReceiptScreen() {
   const [payment, setPayment] = useState<CustomerPaymentItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const cardAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!loading && payment) {
+      Animated.spring(cardAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        speed: 18,
+        bounciness: 6,
+      }).start();
+    }
+  }, [loading, payment, cardAnim]);
 
   const loadPayment = useCallback(async () => {
     if (!paymentId) {
@@ -116,7 +130,11 @@ export default function ReceiptScreen() {
 
   if (loading) {
     return (
-      <ScreenContainer backgroundColor="#f9fafb">
+      <ScreenContainer
+        backgroundColor="#f8fafc"
+        headerTitle="Receipt"
+        headerSubtitle="Digital Payment Voucher"
+      >
         <View style={styles.center}>
           <ActivityIndicator size="large" color="#4f46e5" />
           <Text style={styles.loadingText}>Loading receipt...</Text>
@@ -127,7 +145,11 @@ export default function ReceiptScreen() {
 
   if (errorMessage || !payment) {
     return (
-      <ScreenContainer backgroundColor="#f9fafb">
+      <ScreenContainer
+        backgroundColor="#f8fafc"
+        headerTitle="Receipt"
+        headerSubtitle="Digital Payment Voucher"
+      >
         <View style={styles.center}>
           <Text style={styles.notFoundTitle}>
             {errorMessage ? "Could not load receipt" : "Receipt not found"}
@@ -171,92 +193,115 @@ export default function ReceiptScreen() {
   const paidAtText = formatPaidDate(payment.paidAt);
 
   return (
-    <ScreenContainer backgroundColor="#f9fafb">
-      <ScrollView contentContainerStyle={styles.container}>
+    <ScreenContainer
+      backgroundColor="#f8fafc"
+      headerTitle="Receipt"
+      headerSubtitle={payment.paymentNumber}
+    >
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-            <Text style={styles.back}>← Back</Text>
+          <TouchableOpacity onPress={handleBack} style={styles.backChip}>
+            <Text style={styles.backChipText}>← All Payments</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={handleShareReceipt}
             style={styles.shareChip}
           >
-            <Text style={styles.shareChipText}>Share</Text>
+            <Text style={styles.shareChipText}>Share Receipt</Text>
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.title}>Receipt</Text>
-
-        <View style={styles.bannerCard}>
-          <Text style={styles.bannerLabel}>PAYMENT NUMBER</Text>
-          <Text style={styles.bannerNumber}>{payment.paymentNumber}</Text>
-          <Text style={styles.bannerAmount}>{formatAmount(payment.amount)}</Text>
-        </View>
-
-        <View style={styles.card}>
-          <View style={styles.detailRow}>
-            <Text style={styles.label}>Service</Text>
-            <Text style={styles.value}>{serviceName}</Text>
+        <Animated.View
+          style={{
+            opacity: cardAnim,
+            transform: [
+              {
+                translateY: cardAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [14, 0],
+                }),
+              },
+            ],
+          }}
+        >
+          <View style={styles.bannerCard}>
+            <Text style={styles.bannerLabel}>PAYMENT NUMBER</Text>
+            <Text style={styles.bannerNumber}>{payment.paymentNumber}</Text>
+            <Text style={styles.bannerAmount}>
+              {formatAmount(payment.amount)}
+            </Text>
           </View>
 
-          <View style={styles.divider} />
+          <View style={styles.card}>
+            <View style={styles.detailRow}>
+              <Text style={styles.label}>Service</Text>
+              <Text style={styles.value}>{serviceName}</Text>
+            </View>
 
-          <View style={styles.detailRow}>
-            <Text style={styles.label}>Purpose</Text>
-            <Text style={styles.value}>{payment.purpose}</Text>
-          </View>
+            <View style={styles.divider} />
 
-          <View style={styles.divider} />
+            <View style={styles.detailRow}>
+              <Text style={styles.label}>Purpose</Text>
+              <Text style={styles.value}>{payment.purpose}</Text>
+            </View>
 
-          <View style={styles.detailRow}>
-            <Text style={styles.label}>Method</Text>
-            <Text style={styles.value}>{payment.method}</Text>
-          </View>
+            <View style={styles.divider} />
 
-          <View style={styles.divider} />
+            <View style={styles.detailRow}>
+              <Text style={styles.label}>Method</Text>
+              <Text style={styles.value}>{payment.method}</Text>
+            </View>
 
-          <View style={styles.detailRow}>
-            <Text style={styles.label}>Status</Text>
-            <View
-              style={[
-                styles.statusBadge,
-                isSuccess && styles.successBadge,
-                isFailed && styles.failedBadge,
-              ]}
-            >
-              <Text
+            <View style={styles.divider} />
+
+            <View style={styles.detailRow}>
+              <Text style={styles.label}>Status</Text>
+              <View
                 style={[
-                  styles.statusText,
-                  isSuccess && styles.successText,
-                  isFailed && styles.failedText,
+                  styles.statusBadge,
+                  isSuccess && styles.successBadge,
+                  isFailed && styles.failedBadge,
                 ]}
               >
-                {payment.status}
-              </Text>
+                <Text
+                  style={[
+                    styles.statusText,
+                    isSuccess && styles.successText,
+                    isFailed && styles.failedText,
+                  ]}
+                >
+                  {payment.status}
+                </Text>
+              </View>
             </View>
+
+            {paidAtText ? (
+              <>
+                <View style={styles.divider} />
+                <View style={styles.detailRow}>
+                  <Text style={styles.label}>Paid At</Text>
+                  <Text style={styles.value}>{paidAtText}</Text>
+                </View>
+              </>
+            ) : null}
+
+            {payment.invoice?.invoiceNumber ? (
+              <>
+                <View style={styles.divider} />
+                <View style={styles.detailRow}>
+                  <Text style={styles.label}>Invoice No</Text>
+                  <Text style={styles.value}>
+                    {payment.invoice.invoiceNumber}
+                  </Text>
+                </View>
+              </>
+            ) : null}
           </View>
-
-          {paidAtText ? (
-            <>
-              <View style={styles.divider} />
-              <View style={styles.detailRow}>
-                <Text style={styles.label}>Paid At</Text>
-                <Text style={styles.value}>{paidAtText}</Text>
-              </View>
-            </>
-          ) : null}
-
-          {payment.invoice?.invoiceNumber ? (
-            <>
-              <View style={styles.divider} />
-              <View style={styles.detailRow}>
-                <Text style={styles.label}>Invoice No</Text>
-                <Text style={styles.value}>{payment.invoice.invoiceNumber}</Text>
-              </View>
-            </>
-          ) : null}
-        </View>
+        </Animated.View>
       </ScrollView>
     </ScreenContainer>
   );
@@ -265,16 +310,14 @@ export default function ReceiptScreen() {
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    padding: 20,
+    padding: 18,
     paddingBottom: 36,
-    backgroundColor: "#f9fafb",
   },
   center: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
-    backgroundColor: "#f9fafb",
   },
   loadingText: {
     marginTop: 10,
@@ -285,61 +328,62 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
+    marginBottom: 14,
   },
-  backBtn: {
-    paddingVertical: 4,
-    paddingRight: 8,
+  backChip: {
+    backgroundColor: "#f1f5f9",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
-  back: {
-    color: "#4f46e5",
-    fontWeight: "600",
-    fontSize: 14,
+  backChipText: {
+    color: "#334155",
+    fontWeight: "700",
+    fontSize: 12,
   },
   shareChip: {
     backgroundColor: "#eef2ff",
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 6,
     borderRadius: 999,
   },
   shareChipText: {
     color: "#4f46e5",
-    fontWeight: "700",
+    fontWeight: "800",
     fontSize: 12,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#111827",
-    marginBottom: 14,
   },
   bannerCard: {
     backgroundColor: "#4f46e5",
-    borderRadius: 18,
+    borderRadius: 20,
     padding: 18,
     marginBottom: 14,
+    shadowColor: "#4f46e5",
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 3,
   },
   bannerLabel: {
     color: "#c7d2fe",
-    fontSize: 11,
-    fontWeight: "700",
+    fontSize: 10,
+    fontWeight: "800",
     letterSpacing: 0.8,
   },
   bannerNumber: {
     color: "#ffffff",
     fontSize: 15,
-    fontWeight: "600",
+    fontWeight: "700",
     marginTop: 6,
   },
   bannerAmount: {
     color: "#ffffff",
-    fontSize: 26,
-    fontWeight: "bold",
+    fontSize: 28,
+    fontWeight: "800",
     marginTop: 8,
   },
   card: {
     backgroundColor: "#ffffff",
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 16,
     borderWidth: 1,
     borderColor: "#e5e7eb",
@@ -359,11 +403,11 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     color: "#6b7280",
-    fontWeight: "500",
+    fontWeight: "600",
   },
   value: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "700",
     color: "#111827",
     textAlign: "right",
     flexShrink: 1,
@@ -393,7 +437,7 @@ const styles = StyleSheet.create({
   },
   notFoundTitle: {
     fontSize: 17,
-    fontWeight: "700",
+    fontWeight: "800",
     color: "#111827",
   },
   notFoundSub: {
@@ -416,7 +460,7 @@ const styles = StyleSheet.create({
   },
   retryBtnText: {
     color: "#ffffff",
-    fontWeight: "600",
+    fontWeight: "700",
     fontSize: 14,
   },
   secondaryBtn: {
@@ -429,7 +473,7 @@ const styles = StyleSheet.create({
   },
   secondaryBtnText: {
     color: "#111827",
-    fontWeight: "600",
+    fontWeight: "700",
     fontSize: 14,
   },
 });

@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   View,
   Text,
@@ -10,8 +16,11 @@ import {
   Alert,
   RefreshControl,
   Modal,
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/ScreenContainer";
 import { useAuth } from "@/lib/auth";
 import {
@@ -19,6 +28,8 @@ import {
   fetchCategories,
   fetchServiceBySlug,
   fetchServices,
+  getCategoryVisualMeta,
+  getTrendingServices,
   type ServiceCategoryItem,
   type ServiceCatalogItem,
   type ServiceDynamicField,
@@ -89,19 +100,150 @@ function buildInitialDynamicValues(
   return initial;
 }
 
+function AnimatedServiceCard({
+  srv,
+  index,
+  onSelect,
+}: {
+  srv: ServiceCatalogItem;
+  index: number;
+  onSelect: (srv: ServiceCatalogItem) => void;
+}) {
+  const mountAnim = useRef(new Animated.Value(0)).current;
+  const pressScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.timing(mountAnim, {
+      toValue: 1,
+      duration: 340,
+      delay: Math.min(index * 50, 350),
+      useNativeDriver: true,
+    }).start();
+  }, [index, mountAnim]);
+
+  function handlePressIn() {
+    Animated.spring(pressScale, {
+      toValue: 0.975,
+      useNativeDriver: true,
+      speed: 36,
+      bounciness: 4,
+    }).start();
+  }
+
+  function handlePressOut() {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 28,
+      bounciness: 6,
+    }).start();
+  }
+
+  const displayPrice = srv.basePrice ?? srv.price;
+  const visual = getCategoryVisualMeta(
+    srv.category?.slug ?? srv.category?.name ?? srv.name
+  );
+  const translateY = mountAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [14, 0],
+  });
+
+  return (
+    <Animated.View
+      style={{
+        opacity: mountAnim,
+        transform: [{ translateY }, { scale: pressScale }],
+      }}
+    >
+      <TouchableOpacity
+        activeOpacity={0.95}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        onPress={() => onSelect(srv)}
+        style={styles.card}
+      >
+        <View style={styles.cardTop}>
+          <View
+            style={[
+              styles.serviceIconCircle,
+              { backgroundColor: visual.accentBg },
+            ]}
+          >
+            <Text style={[styles.serviceIconText, { color: visual.accentText }]}>
+              {visual.icon}
+            </Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.serviceName}>{srv.name}</Text>
+            {srv.category?.name ? (
+              <Text style={styles.catSubText}>{srv.category.name}</Text>
+            ) : null}
+          </View>
+        </View>
+
+        {srv.description ? (
+          <Text style={styles.desc} numberOfLines={3}>
+            {srv.description}
+          </Text>
+        ) : null}
+
+        <View style={styles.cardFooter}>
+          <View>
+            <Text style={styles.priceCaption}>
+              {displayPrice != null ? "Starting From" : "Custom Quote"}
+            </Text>
+            <Text style={styles.price}>
+              {displayPrice != null
+                ? `₹${String(displayPrice)}`
+                : "Estimate"}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.bookBtn}
+            onPress={() => onSelect(srv)}
+          >
+            <Text style={styles.bookBtnText}>Request Service</Text>
+          </TouchableOpacity>
+        </View>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+}
+
 export default function ExploreScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{
+    category?: string;
+    service?: string;
+  }>();
   const { user, token } = useAuth();
 
   const dateChoices = useMemo(() => buildDateChoices(14), []);
+  const heroAnim = useRef(new Animated.Value(0)).current;
+  const autoOpenedServiceRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    Animated.spring(heroAnim, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 18,
+      bounciness: 6,
+    }).start();
+  }, [heroAnim]);
 
   const [categories, setCategories] = useState<ServiceCategoryItem[]>([]);
   const [services, setServices] = useState<ServiceCatalogItem[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [selectedCategory, setSelectedCategory] = useState<string>(
+    typeof params.category === "string" && params.category.trim()
+      ? params.category.trim()
+      : "ALL"
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const [bookingModalVisible, setBookingModalVisible] = useState(false);
   const [selectedService, setSelectedService] =
     useState<ServiceCatalogItem | null>(null);
   const [loadingFields, setLoadingFields] = useState(false);
@@ -121,6 +263,12 @@ export default function ExploreScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    if (typeof params.category === "string" && params.category.trim()) {
+      setSelectedCategory(params.category.trim());
+    }
+  }, [params.category]);
+
+  useEffect(() => {
     if (user?.name && !customerName) setCustomerName(user.name);
     if (user?.phone && !customerPhone) setCustomerPhone(user.phone);
   }, [user, customerName, customerPhone]);
@@ -130,11 +278,7 @@ export default function ExploreScreen() {
     try {
       const [catList, srvList] = await Promise.all([
         fetchCategories(token).catch(() => []),
-        fetchServices({
-          token,
-          category: selectedCategory,
-          q: searchQuery,
-        }).catch(() => []),
+        fetchServices({ token }).catch(() => []),
       ]);
       setCategories(catList);
       setServices(srvList);
@@ -142,39 +286,71 @@ export default function ExploreScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [token, selectedCategory, searchQuery]);
+  }, [token]);
 
   useEffect(() => {
     loadCatalog();
   }, [loadCatalog]);
 
-  async function handleSelectService(srv: ServiceCatalogItem) {
-    setSelectedService(srv);
-    setActiveDateField(null);
+  const handleOpenBookingModal = useCallback(
+    async (srv: ServiceCatalogItem) => {
+      setSelectedService(srv);
+      setBookingModalVisible(true);
+      setActiveDateField(null);
 
-    const existingFields = Array.isArray(srv.fields) ? srv.fields : [];
-    setDynamicValues(buildInitialDynamicValues(existingFields));
+      const existingFields = Array.isArray(srv.fields) ? srv.fields : [];
+      setDynamicValues(buildInitialDynamicValues(existingFields));
 
-    if (existingFields.length === 0 && srv.slug) {
-      setLoadingFields(true);
-      try {
-        const detailed = await fetchServiceBySlug(srv.slug, token).catch(
-          () => null
-        );
-        if (detailed) {
-          const merged: ServiceCatalogItem = {
-            ...srv,
-            ...detailed,
-            fields: Array.isArray(detailed.fields) ? detailed.fields : [],
-          };
-          setSelectedService(merged);
-          setDynamicValues(buildInitialDynamicValues(merged.fields ?? []));
+      if (existingFields.length === 0 && srv.slug) {
+        setLoadingFields(true);
+        try {
+          const detailed = await fetchServiceBySlug(srv.slug, token).catch(
+            () => null
+          );
+          if (detailed) {
+            const merged: ServiceCatalogItem = {
+              ...srv,
+              ...detailed,
+              fields: Array.isArray(detailed.fields) ? detailed.fields : [],
+            };
+            setSelectedService(merged);
+            setDynamicValues(buildInitialDynamicValues(merged.fields ?? []));
+          }
+        } finally {
+          setLoadingFields(false);
         }
-      } finally {
-        setLoadingFields(false);
       }
-    }
+    },
+    [token]
+  );
+
+  function closeBookingModal() {
+    setBookingModalVisible(false);
+    setActiveDateField(null);
   }
+
+  useEffect(() => {
+    const requestedServiceParam =
+      typeof params.service === "string" ? params.service.trim() : "";
+    if (
+      !requestedServiceParam ||
+      services.length === 0 ||
+      autoOpenedServiceRef.current === requestedServiceParam
+    ) {
+      return;
+    }
+
+    const match = services.find(
+      (s) =>
+        s.slug?.toLowerCase() === requestedServiceParam.toLowerCase() ||
+        s.id === requestedServiceParam
+    );
+
+    if (match) {
+      autoOpenedServiceRef.current = requestedServiceParam;
+      handleOpenBookingModal(match);
+    }
+  }, [params.service, services, handleOpenBookingModal]);
 
   function setFieldValue(key: string, value: unknown) {
     setDynamicValues((prev) => ({
@@ -183,13 +359,10 @@ export default function ExploreScreen() {
     }));
   }
 
-  function handleBack() {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace("/home");
-    }
-  }
+  const trendingServices = useMemo(
+    () => getTrendingServices(services, 5),
+    [services]
+  );
 
   const filteredServices = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -338,6 +511,7 @@ export default function ExploreScreen() {
           ? createdData.reference
           : null;
 
+      setBookingModalVisible(false);
       setSelectedService(null);
       setDynamicValues({});
       setCustomerAddress("");
@@ -347,22 +521,7 @@ export default function ExploreScreen() {
         "Request Submitted",
         createdRef
           ? `Service request created (${createdRef}).`
-          : `Service request created for ${selectedService.name}.`,
-        [
-          {
-            text: "View Request",
-            onPress: () => {
-              if (createdId) {
-                router.push({
-                  pathname: "/requests/[id]",
-                  params: { id: createdId },
-                });
-              } else {
-                router.push("/requests");
-              }
-            },
-          },
-        ]
+          : `Service request created for ${selectedService.name}.`
       );
 
       if (createdId) {
@@ -507,10 +666,19 @@ export default function ExploreScreen() {
     );
   }
 
+  const heroTranslateY = heroAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [12, 0],
+  });
+
+  const modalServicePrice =
+    selectedService?.basePrice ?? selectedService?.price;
+
   return (
-    <ScreenContainer backgroundColor="#f9fafb">
+    <ScreenContainer backgroundColor="#f8fafc">
       <ScrollView
         contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -522,32 +690,34 @@ export default function ExploreScreen() {
           />
         }
       >
-        <View style={styles.header}>
-          <TouchableOpacity onPress={handleBack}>
-            <Text style={styles.back}>← Back</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => router.push("/payables")}>
-            <Text style={styles.back}>Payables</Text>
-          </TouchableOpacity>
-        </View>
+        <Animated.View
+          style={[
+            styles.bannerCard,
+            {
+              opacity: heroAnim,
+              transform: [{ translateY: heroTranslateY }],
+            },
+          ]}
+        >
+          <Text style={styles.title}>Find & Book Services</Text>
+          <Text style={styles.subtitle}>
+            Choose a category icon, explore trending services, or search below.
+          </Text>
 
-        <Text style={styles.title}>Explore Services</Text>
-        <Text style={styles.subtitle}>
-          Browse categories, pick a service, and fill clear booking details.
-        </Text>
-
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search by service name or category..."
-          placeholderTextColor="#9ca3af"
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search AC repair, cleaning, electrician..."
+            placeholderTextColor="#9ca3af"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+        </Animated.View>
 
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.chipRow}
+          contentContainerStyle={{ paddingRight: 8 }}
         >
           <TouchableOpacity
             style={[
@@ -556,25 +726,58 @@ export default function ExploreScreen() {
             ]}
             onPress={() => setSelectedCategory("ALL")}
           >
+            <View
+              style={[
+                styles.chipIconCircle,
+                selectedCategory === "ALL" && styles.chipIconCircleActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipIconText,
+                  selectedCategory === "ALL" && styles.chipIconTextActive,
+                ]}
+              >
+                ✦
+              </Text>
+            </View>
             <Text
               style={[
                 styles.chipText,
                 selectedCategory === "ALL" && styles.chipTextActive,
               ]}
             >
-              All
+              All ({services.length})
             </Text>
           </TouchableOpacity>
 
           {categories.map((cat) => {
             const key = cat.slug ?? cat.name;
-            const active = selectedCategory === key;
+            const active =
+              selectedCategory.toLowerCase() === key.toLowerCase();
+            const visual = getCategoryVisualMeta(key);
+
             return (
               <TouchableOpacity
                 key={cat.id}
                 style={[styles.chip, active && styles.chipActive]}
                 onPress={() => setSelectedCategory(key)}
               >
+                <View
+                  style={[
+                    styles.chipIconCircle,
+                    { backgroundColor: active ? "#ffffff" : visual.accentBg },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipIconText,
+                      { color: active ? "#4f46e5" : visual.accentText },
+                    ]}
+                  >
+                    {visual.icon}
+                  </Text>
+                </View>
                 <Text
                   style={[styles.chipText, active && styles.chipTextActive]}
                 >
@@ -585,110 +788,48 @@ export default function ExploreScreen() {
           })}
         </ScrollView>
 
-        {selectedService ? (
-          <View style={styles.bookingCard}>
-            <View style={styles.bookingTop}>
-              <View style={{ flex: 1, paddingRight: 8 }}>
-                <Text style={styles.bookingBadge}>BOOKING REQUEST</Text>
-                <Text style={styles.bookingTitle}>{selectedService.name}</Text>
-              </View>
-              <TouchableOpacity onPress={() => setSelectedService(null)}>
-                <Text style={styles.cancelText}>Close</Text>
-              </TouchableOpacity>
+        {selectedCategory === "ALL" &&
+        !searchQuery.trim() &&
+        trendingServices.length > 0 ? (
+          <View style={styles.trendingSection}>
+            <View style={styles.trendingTitleRow}>
+              <Text style={styles.trendingBadge}>🔥 TRENDING IN AMBIKAPUR</Text>
             </View>
-
-            <Text style={styles.fieldLabel}>Customer Full Name *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Rahul Verma"
-              placeholderTextColor="#9ca3af"
-              value={customerName}
-              onChangeText={setCustomerName}
-            />
-
-            <Text style={styles.fieldLabel}>Mobile Number (10 digits) *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. 9876543210"
-              placeholderTextColor="#9ca3af"
-              keyboardType="phone-pad"
-              value={customerPhone}
-              onChangeText={setCustomerPhone}
-            />
-
-            <Text style={styles.fieldLabel}>City / Locality</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Ambikapur, Ring Road"
-              placeholderTextColor="#9ca3af"
-              value={cityOrArea}
-              onChangeText={setCityOrArea}
-            />
-
-            <Text style={styles.fieldLabel}>Complete Service Address *</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              placeholder="e.g. House 14, Near Bus Stand, Main Road"
-              placeholderTextColor="#9ca3af"
-              multiline
-              value={customerAddress}
-              onChangeText={setCustomerAddress}
-            />
-
-            {loadingFields ? (
-              <ActivityIndicator
-                size="small"
-                color="#4f46e5"
-                style={{ marginVertical: 12 }}
-              />
-            ) : (
-              activeFields.map((field) => renderDynamicField(field))
-            )}
-
-            <Text style={styles.fieldLabel}>Select Preferred Time Slot</Text>
-            <View style={styles.slotRow}>
-              {SLOT_OPTIONS.map((slot) => {
-                const active = preferredSlot === slot;
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 10, paddingRight: 8 }}
+            >
+              {trendingServices.map((srv) => {
+                const displayPrice = srv.basePrice ?? srv.price;
                 return (
                   <TouchableOpacity
-                    key={slot}
-                    style={[styles.slotChip, active && styles.slotChipActive]}
-                    onPress={() => setPreferredSlot(slot)}
+                    key={srv.id}
+                    activeOpacity={0.88}
+                    style={styles.trendMiniCard}
+                    onPress={() => handleOpenBookingModal(srv)}
                   >
-                    <Text
-                      style={[
-                        styles.slotChipText,
-                        active && styles.slotChipTextActive,
-                      ]}
-                    >
-                      {slot}
+                    <Text style={styles.trendMiniName} numberOfLines={1}>
+                      {srv.name}
+                    </Text>
+                    <Text style={styles.trendMiniPrice}>
+                      {displayPrice != null
+                        ? `From ₹${String(displayPrice)}`
+                        : "Instant Estimate"}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
-            </View>
-
-            <Text style={styles.fieldLabel}>Additional Notes (Optional)</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              placeholder="Any extra details..."
-              placeholderTextColor="#9ca3af"
-              multiline
-              value={notes}
-              onChangeText={setNotes}
-            />
-
-            <TouchableOpacity
-              style={styles.primaryBtn}
-              disabled={submitting || loadingFields}
-              onPress={handleSubmitRequest}
-            >
-              <Text style={styles.primaryBtnText}>
-                {submitting ? "Submitting Request..." : "Submit Request"}
-              </Text>
-            </TouchableOpacity>
+            </ScrollView>
           </View>
         ) : null}
+
+        <View style={styles.listHeaderRow}>
+          <Text style={styles.sectionHeading}>Service Catalog</Text>
+          <Text style={styles.countPill}>
+            {loading ? "..." : `${filteredServices.length} available`}
+          </Text>
+        </View>
 
         {loading ? (
           <ActivityIndicator
@@ -698,43 +839,167 @@ export default function ExploreScreen() {
           />
         ) : filteredServices.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyText}>No services found.</Text>
+            <Text style={styles.emptyTitle}>No matching services</Text>
+            <Text style={styles.emptyText}>
+              Try another keyword or reset the category filter above.
+            </Text>
           </View>
         ) : (
-          filteredServices.map((srv) => {
-            const displayPrice = srv.basePrice ?? srv.price;
-            return (
-              <View key={srv.id} style={styles.card}>
-                <View style={styles.cardTop}>
-                  <Text style={styles.serviceName}>{srv.name}</Text>
-                  {srv.category?.name ? (
-                    <Text style={styles.catBadge}>{srv.category.name}</Text>
-                  ) : null}
-                </View>
-
-                {srv.description ? (
-                  <Text style={styles.desc}>{srv.description}</Text>
-                ) : null}
-
-                <View style={styles.cardFooter}>
-                  <Text style={styles.price}>
-                    {displayPrice != null
-                      ? `₹${String(displayPrice)}`
-                      : "Estimate"}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.bookBtn}
-                    onPress={() => handleSelectService(srv)}
-                  >
-                    <Text style={styles.bookBtnText}>Request Service</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            );
-          })
+          filteredServices.map((srv, idx) => (
+            <AnimatedServiceCard
+              key={srv.id}
+              srv={srv}
+              index={idx}
+              onSelect={handleOpenBookingModal}
+            />
+          ))
         )}
       </ScrollView>
 
+      {/* Booking Form Modal */}
+      <Modal
+        visible={bookingModalVisible && Boolean(selectedService)}
+        transparent
+        animationType="slide"
+        onRequestClose={closeBookingModal}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.bookingModalBackdrop}
+        >
+          <TouchableOpacity
+            style={styles.bookingBackdropTouch}
+            activeOpacity={1}
+            onPress={closeBookingModal}
+          />
+          <View style={styles.bookingSheet}>
+            <View style={styles.sheetHandle} />
+
+            <View style={styles.bookingTop}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={styles.bookingBadge}>SERVICE REQUEST</Text>
+                <Text style={styles.bookingTitle} numberOfLines={2}>
+                  {selectedService?.name}
+                </Text>
+                <Text style={styles.bookingMetaSub}>
+                  {selectedService?.category?.name ?? "Verified Service"}
+                  {modalServicePrice != null
+                    ? ` • Starting ₹${String(modalServicePrice)}`
+                    : " • Estimate"}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.closePill}
+                onPress={closeBookingModal}
+              >
+                <Text style={styles.cancelText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.sheetScrollContent}
+            >
+              <Text style={styles.fieldLabel}>Customer Full Name *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. Rahul Verma"
+                placeholderTextColor="#9ca3af"
+                value={customerName}
+                onChangeText={setCustomerName}
+              />
+
+              <Text style={styles.fieldLabel}>Mobile Number (10 digits) *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. 9876543210"
+                placeholderTextColor="#9ca3af"
+                keyboardType="phone-pad"
+                value={customerPhone}
+                onChangeText={setCustomerPhone}
+              />
+
+              <Text style={styles.fieldLabel}>City / Locality</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. Ambikapur, Ring Road"
+                placeholderTextColor="#9ca3af"
+                value={cityOrArea}
+                onChangeText={setCityOrArea}
+              />
+
+              <Text style={styles.fieldLabel}>Complete Service Address *</Text>
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                placeholder="e.g. House 14, Near Bus Stand, Main Road"
+                placeholderTextColor="#9ca3af"
+                multiline
+                value={customerAddress}
+                onChangeText={setCustomerAddress}
+              />
+
+              {loadingFields ? (
+                <ActivityIndicator
+                  size="small"
+                  color="#4f46e5"
+                  style={{ marginVertical: 12 }}
+                />
+              ) : (
+                activeFields.map((field) => renderDynamicField(field))
+              )}
+
+              <Text style={styles.fieldLabel}>Select Preferred Time Slot</Text>
+              <View style={styles.slotRow}>
+                {SLOT_OPTIONS.map((slot) => {
+                  const active = preferredSlot === slot;
+                  return (
+                    <TouchableOpacity
+                      key={slot}
+                      style={[
+                        styles.slotChip,
+                        active && styles.slotChipActive,
+                      ]}
+                      onPress={() => setPreferredSlot(slot)}
+                    >
+                      <Text
+                        style={[
+                          styles.slotChipText,
+                          active && styles.slotChipTextActive,
+                        ]}
+                      >
+                        {slot}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={styles.fieldLabel}>Additional Notes (Optional)</Text>
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                placeholder="Any extra details..."
+                placeholderTextColor="#9ca3af"
+                multiline
+                value={notes}
+                onChangeText={setNotes}
+              />
+
+              <TouchableOpacity
+                style={styles.primaryBtn}
+                disabled={submitting || loadingFields}
+                onPress={handleSubmitRequest}
+              >
+                <Text style={styles.primaryBtnText}>
+                  {submitting ? "Submitting Request..." : "Submit Request"}
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Date Picker Modal */}
       <Modal
         visible={Boolean(activeDateField)}
         transparent
@@ -804,104 +1069,239 @@ export default function ExploreScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 40 },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
-  back: { color: "#4f46e5", fontWeight: "600", fontSize: 14 },
-  title: { fontSize: 24, fontWeight: "bold", color: "#111827" },
-  subtitle: { marginTop: 4, fontSize: 13, color: "#6b7280" },
-  searchInput: {
-    marginTop: 14,
+  content: { padding: 18, paddingBottom: 32 },
+  bannerCard: {
     backgroundColor: "#ffffff",
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#e0e7ff",
+  },
+  title: { fontSize: 21, fontWeight: "800", color: "#111827" },
+  subtitle: { marginTop: 3, fontSize: 13, color: "#6b7280", lineHeight: 18 },
+  searchInput: {
+    marginTop: 12,
+    backgroundColor: "#f8fafc",
     borderWidth: 1,
     borderColor: "#d1d5db",
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 11,
     color: "#111827",
+    fontSize: 14,
   },
-  chipRow: { marginTop: 12, marginBottom: 8 },
+  chipRow: { marginTop: 14, marginBottom: 4 },
   chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
     backgroundColor: "#ffffff",
     borderWidth: 1,
     borderColor: "#e5e7eb",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingLeft: 7,
+    paddingRight: 13,
+    paddingVertical: 7,
     borderRadius: 999,
     marginRight: 8,
   },
   chipActive: { backgroundColor: "#4f46e5", borderColor: "#4f46e5" },
-  chipText: { color: "#374151", fontWeight: "600", fontSize: 12 },
+  chipIconCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#eef2ff",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  chipIconCircleActive: {
+    backgroundColor: "#ffffff",
+  },
+  chipIconText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#4f46e5",
+  },
+  chipIconTextActive: {
+    color: "#4f46e5",
+  },
+  chipText: { color: "#374151", fontWeight: "700", fontSize: 12 },
   chipTextActive: { color: "#ffffff" },
+  trendingSection: {
+    marginTop: 14,
+    backgroundColor: "#fff7ed",
+    borderWidth: 1,
+    borderColor: "#fed7aa",
+    borderRadius: 18,
+    padding: 12,
+  },
+  trendingTitleRow: {
+    marginBottom: 8,
+  },
+  trendingBadge: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#c2410c",
+    letterSpacing: 0.5,
+  },
+  trendMiniCard: {
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: "#ffedd5",
+    borderRadius: 13,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minWidth: 155,
+  },
+  trendMiniName: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#111827",
+  },
+  trendMiniPrice: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#ea580c",
+    marginTop: 3,
+  },
+  listHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 16,
+    marginBottom: 2,
+  },
+  sectionHeading: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#111827",
+  },
+  countPill: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#4f46e5",
+    backgroundColor: "#eef2ff",
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
   card: {
     backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 18,
+    padding: 15,
     marginTop: 12,
     borderWidth: 1,
     borderColor: "#e5e7eb",
   },
   cardTop: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
   },
-  serviceName: { fontSize: 16, fontWeight: "700", color: "#111827", flex: 1 },
-  catBadge: {
+  serviceIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  serviceIconText: {
+    fontSize: 17,
+    fontWeight: "800",
+  },
+  serviceName: { fontSize: 16, fontWeight: "700", color: "#111827" },
+  catSubText: {
     fontSize: 11,
     fontWeight: "600",
     color: "#4f46e5",
-    backgroundColor: "#eef2ff",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
+    marginTop: 1,
   },
-  desc: { marginTop: 6, fontSize: 13, color: "#6b7280", lineHeight: 18 },
+  desc: { marginTop: 8, fontSize: 13, color: "#6b7280", lineHeight: 18 },
   cardFooter: {
     marginTop: 12,
+    paddingTop: 11,
+    borderTopWidth: 1,
+    borderTopColor: "#f3f4f6",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  price: { fontSize: 15, fontWeight: "bold", color: "#111827" },
+  priceCaption: {
+    fontSize: 10,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    color: "#9ca3af",
+  },
+  price: { fontSize: 16, fontWeight: "800", color: "#111827", marginTop: 1 },
   bookBtn: {
     backgroundColor: "#4f46e5",
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    borderRadius: 12,
   },
-  bookBtnText: { color: "#ffffff", fontWeight: "600", fontSize: 13 },
-  bookingCard: {
-    marginTop: 12,
+  bookBtnText: { color: "#ffffff", fontWeight: "700", fontSize: 13 },
+  bookingModalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.52)",
+    justifyContent: "flex-end",
+  },
+  bookingBackdropTouch: {
+    flex: 1,
+  },
+  bookingSheet: {
     backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#4f46e5",
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 14,
+    maxHeight: "88%",
+  },
+  sheetHandle: {
+    width: 42,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#d1d5db",
+    alignSelf: "center",
+    marginBottom: 12,
+  },
+  sheetScrollContent: {
+    paddingBottom: 24,
   },
   bookingTop: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
+    paddingBottom: 12,
     marginBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f1f5f9",
   },
   bookingBadge: {
     fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.7,
+    fontWeight: "800",
+    letterSpacing: 0.8,
     color: "#4f46e5",
   },
   bookingTitle: {
-    fontSize: 17,
-    fontWeight: "700",
+    fontSize: 18,
+    fontWeight: "800",
     color: "#111827",
     marginTop: 2,
   },
-  cancelText: { color: "#dc2626", fontWeight: "600", fontSize: 13 },
+  bookingMetaSub: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#6b7280",
+    marginTop: 3,
+  },
+  closePill: {
+    backgroundColor: "#fef2f2",
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  cancelText: { color: "#dc2626", fontWeight: "700", fontSize: 12 },
   fieldLabel: {
     fontSize: 13,
     fontWeight: "700",
@@ -959,8 +1359,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#f9fafb",
     borderWidth: 1,
     borderColor: "#e5e7eb",
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
     borderRadius: 10,
   },
   slotChipActive: {
@@ -974,24 +1374,26 @@ const styles = StyleSheet.create({
   },
   slotChipTextActive: {
     color: "#4f46e5",
+    fontWeight: "700",
   },
   primaryBtn: {
     backgroundColor: "#4f46e5",
-    borderRadius: 12,
-    paddingVertical: 13,
+    borderRadius: 14,
+    paddingVertical: 14,
     alignItems: "center",
-    marginTop: 4,
+    marginTop: 6,
   },
-  primaryBtnText: { color: "#ffffff", fontWeight: "700", fontSize: 14 },
+  primaryBtnText: { color: "#ffffff", fontWeight: "800", fontSize: 14 },
   emptyCard: {
-    marginTop: 16,
+    marginTop: 12,
     backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 18,
+    padding: 18,
     borderWidth: 1,
     borderColor: "#e5e7eb",
   },
-  emptyText: { color: "#6b7280", fontSize: 13 },
+  emptyTitle: { fontSize: 15, fontWeight: "700", color: "#111827" },
+  emptyText: { color: "#6b7280", fontSize: 13, marginTop: 4 },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(17, 24, 39, 0.45)",
@@ -999,9 +1401,9 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: "#ffffff",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 16,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 18,
     maxHeight: "70%",
   },
   modalHeader: {

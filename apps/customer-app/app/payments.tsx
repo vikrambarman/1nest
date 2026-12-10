@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   RefreshControl,
+  Animated,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/ScreenContainer";
@@ -17,6 +18,103 @@ import type { CustomerPaymentItem } from "@/lib/payment-types";
 type StatusFilter = "ALL" | "SUCCESS" | "INITIATED" | "FAILED";
 
 const FILTERS: StatusFilter[] = ["ALL", "SUCCESS", "INITIATED", "FAILED"];
+
+function AnimatedPaymentCard({
+  item,
+  index,
+  onPress,
+}: {
+  item: CustomerPaymentItem;
+  index: number;
+  onPress: () => void;
+}) {
+  const mountAnim = useRef(new Animated.Value(0)).current;
+  const pressScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.timing(mountAnim, {
+      toValue: 1,
+      duration: 320,
+      delay: Math.min(index * 55, 320),
+      useNativeDriver: true,
+    }).start();
+  }, [index, mountAnim]);
+
+  function onPressIn() {
+    Animated.spring(pressScale, {
+      toValue: 0.974,
+      useNativeDriver: true,
+      speed: 36,
+      bounciness: 4,
+    }).start();
+  }
+
+  function onPressOut() {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 28,
+      bounciness: 6,
+    }).start();
+  }
+
+  const isSuccess = item.status === "SUCCESS";
+  const isFailed = item.status === "FAILED";
+  const translateY = mountAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [14, 0],
+  });
+
+  return (
+    <Animated.View
+      style={{
+        opacity: mountAnim,
+        transform: [{ translateY }, { scale: pressScale }],
+      }}
+    >
+      <TouchableOpacity
+        style={styles.card}
+        activeOpacity={0.94}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        onPress={onPress}
+      >
+        <View style={styles.row}>
+          <Text style={styles.paymentNumber}>{item.paymentNumber}</Text>
+
+          <View
+            style={[
+              styles.statusBadge,
+              isSuccess && styles.successBadge,
+              isFailed && styles.failedBadge,
+            ]}
+          >
+            <Text
+              style={[
+                styles.statusText,
+                isSuccess && styles.successStatus,
+                isFailed && styles.failedStatus,
+              ]}
+            >
+              {item.status}
+            </Text>
+          </View>
+        </View>
+
+        <Text style={styles.service}>
+          {item.request?.service.name ??
+            item.estimate?.estimateNumber ??
+            "Payment"}
+        </Text>
+
+        <View style={styles.cardFooter}>
+          <Text style={styles.amount}>₹{item.amount}</Text>
+          <Text style={styles.receiptLink}>View Receipt →</Text>
+        </View>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+}
 
 export default function PaymentsScreen() {
   const router = useRouter();
@@ -50,14 +148,6 @@ export default function PaymentsScreen() {
     loadPayments();
   }, [loadPayments]);
 
-  function handleBack() {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace("/dashboard");
-    }
-  }
-
   const summary = useMemo(() => {
     const successful = payments.filter((p) => p.status === "SUCCESS");
     const totalPaid = successful.reduce(
@@ -77,23 +167,8 @@ export default function PaymentsScreen() {
   }, [payments, selectedFilter]);
 
   return (
-    <ScreenContainer backgroundColor="#f9fafb">
+    <ScreenContainer backgroundColor="#f8fafc">
       <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={handleBack} style={styles.headerBtn}>
-            <Text style={styles.back}>← Back</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.headerTitle}>My Payments</Text>
-
-          <TouchableOpacity
-            onPress={() => router.push("/payables")}
-            style={styles.payablesChip}
-          >
-            <Text style={styles.payablesChipText}>Payables</Text>
-          </TouchableOpacity>
-        </View>
-
         <View style={styles.summaryCard}>
           <View>
             <Text style={styles.summaryLabel}>TOTAL PAID</Text>
@@ -102,7 +177,12 @@ export default function PaymentsScreen() {
             </Text>
           </View>
           <View style={styles.summaryRight}>
-            <Text style={styles.summaryCountLabel}>Transactions</Text>
+            <TouchableOpacity
+              style={styles.payablesPillBtn}
+              onPress={() => router.push("/payables")}
+            >
+              <Text style={styles.payablesPillText}>Pending Dues →</Text>
+            </TouchableOpacity>
             <Text style={styles.summaryCountValue}>
               {summary.successCount} / {summary.totalCount} paid
             </Text>
@@ -150,6 +230,7 @@ export default function PaymentsScreen() {
           <FlatList
             data={filteredPayments}
             keyExtractor={(item) => item.id}
+            showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 28 }}
             refreshControl={
               <RefreshControl
@@ -161,53 +242,13 @@ export default function PaymentsScreen() {
                 }}
               />
             }
-            renderItem={({ item }) => {
-              const isSuccess = item.status === "SUCCESS";
-              const isFailed = item.status === "FAILED";
-
-              return (
-                <TouchableOpacity
-                  style={styles.card}
-                  activeOpacity={0.85}
-                  onPress={() => router.push(`/receipt/${item.id}`)}
-                >
-                  <View style={styles.row}>
-                    <Text style={styles.paymentNumber}>
-                      {item.paymentNumber}
-                    </Text>
-
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        isSuccess && styles.successBadge,
-                        isFailed && styles.failedBadge,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.statusText,
-                          isSuccess && styles.successStatus,
-                          isFailed && styles.failedStatus,
-                        ]}
-                      >
-                        {item.status}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <Text style={styles.service}>
-                    {item.request?.service.name ??
-                      item.estimate?.estimateNumber ??
-                      "Payment"}
-                  </Text>
-
-                  <View style={styles.cardFooter}>
-                    <Text style={styles.amount}>₹{item.amount}</Text>
-                    <Text style={styles.receiptLink}>View Receipt →</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            }}
+            renderItem={({ item, index }) => (
+              <AnimatedPaymentCard
+                item={item}
+                index={index}
+                onPress={() => router.push(`/receipt/${item.id}`)}
+              />
+            )}
           />
         )}
       </View>
@@ -218,76 +259,58 @@ export default function PaymentsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 20,
-    backgroundColor: "#f9fafb",
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 14,
-  },
-  headerBtn: {
-    paddingVertical: 4,
-    paddingRight: 8,
-  },
-  back: {
-    color: "#4f46e5",
-    fontWeight: "600",
-    fontSize: 14,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#111827",
-  },
-  payablesChip: {
-    backgroundColor: "#eef2ff",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  payablesChipText: {
-    color: "#4f46e5",
-    fontWeight: "600",
-    fontSize: 12,
+    paddingHorizontal: 18,
+    paddingTop: 14,
   },
   summaryCard: {
     backgroundColor: "#4f46e5",
-    borderRadius: 18,
+    borderRadius: 20,
     padding: 16,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 14,
+    shadowColor: "#4f46e5",
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 3,
   },
   summaryLabel: {
     color: "#c7d2fe",
-    fontSize: 11,
-    fontWeight: "700",
+    fontSize: 10,
+    fontWeight: "800",
     letterSpacing: 0.8,
   },
   summaryAmount: {
     color: "#ffffff",
-    fontSize: 24,
-    fontWeight: "bold",
-    marginTop: 4,
+    fontSize: 25,
+    fontWeight: "800",
+    marginTop: 3,
   },
   summaryRight: {
     alignItems: "flex-end",
+    gap: 6,
   },
-  summaryCountLabel: {
-    color: "#e0e7ff",
-    fontSize: 12,
+  payablesPillBtn: {
+    backgroundColor: "#ffffff",
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  payablesPillText: {
+    color: "#4f46e5",
+    fontSize: 11,
+    fontWeight: "800",
   },
   summaryCountValue: {
-    color: "#ffffff",
-    fontSize: 14,
+    color: "#e0e7ff",
+    fontSize: 12,
     fontWeight: "700",
-    marginTop: 3,
   },
   filterRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
     marginBottom: 8,
   },
@@ -296,7 +319,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#e5e7eb",
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 999,
   },
   filterChipActive: {
@@ -306,14 +329,14 @@ const styles = StyleSheet.create({
   filterChipText: {
     color: "#374151",
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "700",
   },
   filterChipTextActive: {
     color: "#ffffff",
   },
   card: {
     backgroundColor: "#ffffff",
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 16,
     marginTop: 12,
     borderWidth: 1,
@@ -327,7 +350,7 @@ const styles = StyleSheet.create({
   },
   paymentNumber: {
     color: "#4f46e5",
-    fontWeight: "700",
+    fontWeight: "800",
     fontSize: 14,
   },
   statusBadge: {
@@ -356,29 +379,32 @@ const styles = StyleSheet.create({
   service: {
     marginTop: 8,
     fontSize: 15,
-    fontWeight: "600",
+    fontWeight: "700",
     color: "#111827",
   },
   cardFooter: {
-    marginTop: 10,
+    marginTop: 11,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#f3f4f6",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
   amount: {
     fontSize: 17,
-    fontWeight: "bold",
+    fontWeight: "800",
     color: "#111827",
   },
   receiptLink: {
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "800",
     color: "#4f46e5",
   },
   emptyCard: {
     marginTop: 16,
     backgroundColor: "#ffffff",
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 18,
     borderWidth: 1,
     borderColor: "#e5e7eb",

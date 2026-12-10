@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   Platform,
   ScrollView,
   Keyboard,
+  Animated,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,6 +30,36 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [cooldownSec, setCooldownSec] = useState(0);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  const headerAnim = useRef(new Animated.Value(0)).current;
+  const cardAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.stagger(80, [
+      Animated.spring(headerAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        speed: 18,
+        bounciness: 6,
+      }),
+      Animated.spring(cardAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        speed: 18,
+        bounciness: 6,
+      }),
+    ]).start();
+  }, [headerAnim, cardAnim]);
+
+  useEffect(() => {
+    cardAnim.setValue(0.92);
+    Animated.spring(cardAnim, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 22,
+      bounciness: 6,
+    }).start();
+  }, [step, cardAnim]);
 
   useEffect(() => {
     const showEvent =
@@ -104,7 +135,7 @@ export default function LoginScreen() {
 
     try {
       await verifyOtp(cleanPhone, cleanOtp, name.trim() || undefined);
-      router.replace("/dashboard");
+      router.replace("/home");
     } catch (error) {
       Alert.alert(
         "Error",
@@ -121,29 +152,65 @@ export default function LoginScreen() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={{
-        paddingTop: insets.top + 20,
+        paddingTop: insets.top + 24,
         paddingBottom: insets.bottom + keyboardHeight + 48,
       }}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.badge}>
-        <Text style={styles.badgeText}>1NEST CUSTOMER</Text>
-      </View>
+      <Animated.View
+        style={{
+          opacity: headerAnim,
+          transform: [
+            {
+              translateY: headerAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [14, 0],
+              }),
+            },
+          ],
+        }}
+      >
+        <View style={styles.brandRow}>
+          <View style={styles.brandBadge}>
+            <Text style={styles.brandBadgeText}>1N</Text>
+          </View>
+          <View style={styles.pill}>
+            <Text style={styles.pillText}>1NEST • AMBIKAPUR</Text>
+          </View>
+        </View>
 
-      <Text style={styles.title}>1nest Login</Text>
-      <Text style={styles.subtitle}>
-        Sign in with your mobile number to book and track local services.
-      </Text>
+        <Text style={styles.title}>Welcome to 1Nest</Text>
+        <Text style={styles.subtitle}>
+          Sign in with your mobile number to book local services, track
+          requests, and pay dues.
+        </Text>
+      </Animated.View>
 
-      <View style={styles.card}>
+      <Animated.View
+        style={[
+          styles.card,
+          {
+            opacity: cardAnim,
+            transform: [
+              {
+                translateY: cardAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [16, 0],
+                }),
+              },
+              { scale: cardAnim },
+            ],
+          },
+        ]}
+      >
         {step === "phone" ? (
           <>
             <Text style={styles.label}>Mobile Number</Text>
             <TextInput
               style={styles.input}
-              placeholder="Mobile Number"
+              placeholder="e.g. 9876543210"
               placeholderTextColor="#9ca3af"
               keyboardType="phone-pad"
               maxLength={15}
@@ -153,6 +220,7 @@ export default function LoginScreen() {
 
             <TouchableOpacity
               style={[styles.button, sendDisabled && styles.disabled]}
+              activeOpacity={0.9}
               onPress={handleSendOtp}
               disabled={sendDisabled}
             >
@@ -161,7 +229,7 @@ export default function LoginScreen() {
                   ? "Sending..."
                   : cooldownSec > 0
                     ? `Resend OTP in ${cooldownSec}s`
-                    : "Send OTP"}
+                    : "Send OTP →"}
               </Text>
             </TouchableOpacity>
           </>
@@ -187,7 +255,7 @@ export default function LoginScreen() {
             <Text style={styles.label}>Your Name (Optional)</Text>
             <TextInput
               style={styles.input}
-              placeholder="Your Name"
+              placeholder="e.g. Vikram Barman"
               placeholderTextColor="#9ca3af"
               value={name}
               onChangeText={setName}
@@ -195,16 +263,18 @@ export default function LoginScreen() {
 
             <TouchableOpacity
               style={[styles.button, loading && styles.disabled]}
+              activeOpacity={0.9}
               onPress={handleVerifyOtp}
               disabled={loading}
             >
               <Text style={styles.buttonText}>
-                {loading ? "Verifying..." : "Verify OTP"}
+                {loading ? "Verifying..." : "Verify & Continue →"}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.secondaryBtn, sendDisabled && styles.disabled]}
+              activeOpacity={0.85}
               onPress={handleSendOtp}
               disabled={sendDisabled}
             >
@@ -223,7 +293,7 @@ export default function LoginScreen() {
             </TouchableOpacity>
           </>
         )}
-      </View>
+      </Animated.View>
     </ScrollView>
   );
 }
@@ -231,26 +301,45 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 24,
-    backgroundColor: "#f9fafb",
+    paddingHorizontal: 20,
+    backgroundColor: "#f8fafc",
   },
-  badge: {
-    alignSelf: "flex-start",
-    backgroundColor: "#e0e7ff",
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 12,
+  },
+  brandBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: "#4f46e5",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  brandBadgeText: {
+    color: "#ffffff",
+    fontSize: 15,
+    fontWeight: "900",
+  },
+  pill: {
+    backgroundColor: "#eef2ff",
+    borderWidth: 1,
+    borderColor: "#c7d2fe",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    marginBottom: 10,
   },
-  badgeText: {
+  pillText: {
     color: "#4f46e5",
     fontSize: 11,
-    fontWeight: "700",
+    fontWeight: "800",
     letterSpacing: 0.5,
   },
   title: {
-    fontSize: 28,
-    fontWeight: "bold",
+    fontSize: 27,
+    fontWeight: "800",
     color: "#111827",
   },
   subtitle: {
@@ -262,14 +351,19 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: "#ffffff",
-    borderRadius: 18,
+    borderRadius: 22,
     padding: 18,
     borderWidth: 1,
     borderColor: "#e5e7eb",
+    shadowColor: "#111827",
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
   },
   label: {
     fontSize: 13,
-    fontWeight: "600",
+    fontWeight: "700",
     color: "#111827",
     marginBottom: 6,
   },
@@ -277,16 +371,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#d1d5db",
     borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    marginBottom: 16,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    marginBottom: 14,
     backgroundColor: "#ffffff",
     color: "#111827",
     fontSize: 15,
   },
   button: {
     backgroundColor: "#4f46e5",
-    borderRadius: 12,
+    borderRadius: 14,
     paddingVertical: 14,
     alignItems: "center",
   },
@@ -301,7 +395,7 @@ const styles = StyleSheet.create({
   },
   secondaryBtnText: {
     color: "#4f46e5",
-    fontWeight: "700",
+    fontWeight: "800",
     fontSize: 14,
   },
   disabled: {
@@ -309,26 +403,27 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: "#ffffff",
-    fontWeight: "600",
+    fontWeight: "800",
     fontSize: 15,
   },
   devBox: {
     backgroundColor: "#fffbeb",
     borderColor: "#fde68a",
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     padding: 10,
-    marginBottom: 12,
+    marginBottom: 14,
   },
   devText: {
     color: "#b45309",
-    fontWeight: "700",
+    fontWeight: "800",
     fontSize: 13,
   },
   link: {
     marginTop: 16,
     textAlign: "center",
     color: "#4f46e5",
-    fontWeight: "600",
+    fontWeight: "700",
+    fontSize: 13,
   },
 });

@@ -1,4 +1,3 @@
-// apps/customer-app/app/_layout.tsx
 import React from "react";
 import { StatusBar } from "expo-status-bar";
 import { Stack } from "expo-router";
@@ -10,7 +9,12 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AuthProvider>
         <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false }} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: "slide_from_right",
+          }}
+        />
       </AuthProvider>
     </SafeAreaProvider>
   );

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -7,6 +7,8 @@ import {
   StyleSheet,
   Alert,
   ActivityIndicator,
+  RefreshControl,
+  Animated,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/ScreenContainer";
@@ -23,18 +25,118 @@ import {
 import { openRazorpayCheckout } from "@/lib/razorpay";
 import type { PayableItem } from "@/lib/payment-types";
 
+function AnimatedPayableCard({
+  item,
+  index,
+  isItemPaying,
+  isAnyPaying,
+  onPay,
+}: {
+  item: PayableItem;
+  index: number;
+  isItemPaying: boolean;
+  isAnyPaying: boolean;
+  onPay: (item: PayableItem) => void;
+}) {
+  const mountAnim = useRef(new Animated.Value(0)).current;
+  const pressScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.timing(mountAnim, {
+      toValue: 1,
+      duration: 320,
+      delay: Math.min(index * 55, 320),
+      useNativeDriver: true,
+    }).start();
+  }, [index, mountAnim]);
+
+  function onPressIn() {
+    Animated.spring(pressScale, {
+      toValue: 0.975,
+      useNativeDriver: true,
+      speed: 36,
+      bounciness: 4,
+    }).start();
+  }
+
+  function onPressOut() {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 28,
+      bounciness: 6,
+    }).start();
+  }
+
+  const translateY = mountAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [14, 0],
+  });
+
+  return (
+    <Animated.View
+      style={[
+        styles.card,
+        {
+          opacity: mountAnim,
+          transform: [{ translateY }, { scale: pressScale }],
+        },
+      ]}
+    >
+      <View style={styles.cardTopRow}>
+        <Text style={styles.itemTitle} numberOfLines={2}>
+          {item.title}
+        </Text>
+        <View style={styles.dueBadge}>
+          <Text style={styles.dueBadgeText}>DUE</Text>
+        </View>
+      </View>
+
+      <Text style={styles.itemSubtitle}>{item.subtitle}</Text>
+
+      <View style={styles.cardFooter}>
+        <View>
+          <Text style={styles.amountCaption}>Payable Amount</Text>
+          <Text style={styles.amount}>
+            ₹{Number(item.amount).toLocaleString("en-IN")}
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          style={[
+            styles.payButton,
+            isAnyPaying && !isItemPaying && styles.disabledButton,
+          ]}
+          activeOpacity={0.9}
+          disabled={isAnyPaying}
+          onPressIn={onPressIn}
+          onPressOut={onPressOut}
+          onPress={() => onPay(item)}
+        >
+          <Text style={styles.payButtonText}>
+            {isItemPaying ? "Processing..." : "Pay Now →"}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </Animated.View>
+  );
+}
+
 export default function PayablesScreen() {
   const router = useRouter();
   const { user, token } = useAuth();
 
   const [payables, setPayables] = useState<PayableItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [payingKey, setPayingKey] = useState<string | null>(null);
 
   const loadPayables = useCallback(async () => {
-    if (!token) return;
-
-    setLoading(true);
+    if (!token) {
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
 
     try {
       const [requests, estimates, payments] = await Promise.all([
@@ -54,12 +156,18 @@ export default function PayablesScreen() {
       setPayables([]);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [token]);
 
   useEffect(() => {
     loadPayables();
   }, [loadPayables]);
+
+  const totalDue = useMemo(
+    () => payables.reduce((sum, p) => sum + (Number(p.amount) || 0), 0),
+    [payables]
+  );
 
   async function handlePay(item: PayableItem) {
     if (!token || !user || payingKey) return;
@@ -116,58 +224,66 @@ export default function PayablesScreen() {
   }
 
   return (
-    <ScreenContainer backgroundColor="#f9fafb">
+    <ScreenContainer backgroundColor="#f8fafc">
       <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <Text style={styles.back}>← Back</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={() => router.push("/payments")}>
-            <Text style={styles.back}>Payments</Text>
-          </TouchableOpacity>
+        <View style={styles.summaryCard}>
+          <View>
+            <Text style={styles.summaryLabel}>TOTAL PENDING DUES</Text>
+            <Text style={styles.summaryAmount}>
+              ₹{totalDue.toLocaleString("en-IN")}
+            </Text>
+          </View>
+          <View style={styles.summaryRight}>
+            <TouchableOpacity
+              style={styles.historyPillBtn}
+              onPress={() => router.push("/payments")}
+            >
+              <Text style={styles.historyPillText}>History →</Text>
+            </TouchableOpacity>
+            <Text style={styles.summaryCountText}>
+              {payables.length} {payables.length === 1 ? "item" : "items"} due
+            </Text>
+          </View>
         </View>
-
-        <Text style={styles.title}>Payables</Text>
 
         {loading ? (
           <ActivityIndicator
             size="large"
             color="#4f46e5"
-            style={{ marginTop: 24 }}
+            style={{ marginTop: 28 }}
           />
         ) : payables.length === 0 ? (
-          <Text style={styles.empty}>No pending payments.</Text>
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>All caught up!</Text>
+            <Text style={styles.emptySub}>
+              You have no pending payables or open estimates right now.
+            </Text>
+          </View>
         ) : (
           <FlatList
             data={payables}
             keyExtractor={(item) => item.key}
-            contentContainerStyle={{ paddingBottom: 24 }}
-            renderItem={({ item }) => {
-              const isItemPaying = payingKey === item.key;
-              const isAnyPaying = payingKey !== null;
-
-              return (
-                <View style={styles.card}>
-                  <Text style={styles.itemTitle}>{item.title}</Text>
-                  <Text style={styles.itemSubtitle}>{item.subtitle}</Text>
-                  <Text style={styles.amount}>₹{item.amount}</Text>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.payButton,
-                      isAnyPaying && !isItemPaying && styles.disabledButton,
-                    ]}
-                    disabled={isAnyPaying}
-                    onPress={() => handlePay(item)}
-                  >
-                    <Text style={styles.payButtonText}>
-                      {isItemPaying ? "Processing..." : "Pay Now"}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              );
-            }}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 28 }}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                tintColor="#4f46e5"
+                onRefresh={() => {
+                  setRefreshing(true);
+                  loadPayables();
+                }}
+              />
+            }
+            renderItem={({ item, index }) => (
+              <AnimatedPayableCard
+                item={item}
+                index={index}
+                isItemPaying={payingKey === item.key}
+                isAnyPaying={payingKey !== null}
+                onPay={handlePay}
+              />
+            )}
           />
         )}
       </View>
@@ -178,62 +294,143 @@ export default function PayablesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 20,
-    backgroundColor: "#f9fafb",
+    paddingHorizontal: 18,
+    paddingTop: 14,
   },
-  header: {
+  summaryCard: {
+    backgroundColor: "#4f46e5",
+    borderRadius: 20,
+    padding: 16,
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 12,
+    alignItems: "center",
+    marginBottom: 8,
+    shadowColor: "#4f46e5",
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 3,
   },
-  back: {
+  summaryLabel: {
+    color: "#c7d2fe",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+  },
+  summaryAmount: {
+    color: "#ffffff",
+    fontSize: 25,
+    fontWeight: "800",
+    marginTop: 3,
+  },
+  summaryRight: {
+    alignItems: "flex-end",
+    gap: 6,
+  },
+  historyPillBtn: {
+    backgroundColor: "#ffffff",
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  historyPillText: {
     color: "#4f46e5",
-    fontWeight: "600",
+    fontSize: 11,
+    fontWeight: "800",
   },
-  title: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#111827",
+  summaryCountText: {
+    color: "#e0e7ff",
+    fontSize: 12,
+    fontWeight: "700",
   },
   card: {
     backgroundColor: "#ffffff",
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 16,
     marginTop: 12,
     borderWidth: 1,
     borderColor: "#e5e7eb",
   },
+  cardTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 8,
+  },
   itemTitle: {
+    flex: 1,
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: "800",
     color: "#111827",
   },
+  dueBadge: {
+    backgroundColor: "#fef3c7",
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  dueBadgeText: {
+    color: "#b45309",
+    fontSize: 10,
+    fontWeight: "800",
+  },
   itemSubtitle: {
-    marginTop: 4,
+    marginTop: 5,
+    fontSize: 13,
     color: "#6b7280",
   },
+  cardFooter: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#f3f4f6",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  amountCaption: {
+    fontSize: 10,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    color: "#9ca3af",
+  },
   amount: {
-    marginTop: 8,
+    marginTop: 2,
     fontSize: 18,
-    fontWeight: "bold",
+    fontWeight: "800",
     color: "#111827",
   },
   payButton: {
-    marginTop: 12,
     backgroundColor: "#4f46e5",
     borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: "center",
+    paddingHorizontal: 18,
+    paddingVertical: 11,
   },
   disabledButton: {
     opacity: 0.6,
   },
   payButtonText: {
     color: "#ffffff",
-    fontWeight: "600",
+    fontWeight: "800",
+    fontSize: 13,
   },
-  empty: {
-    marginTop: 16,
+  emptyCard: {
+    marginTop: 14,
+    backgroundColor: "#ffffff",
+    borderRadius: 18,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#111827",
+  },
+  emptySub: {
+    marginTop: 4,
+    fontSize: 13,
     color: "#6b7280",
   },
 });

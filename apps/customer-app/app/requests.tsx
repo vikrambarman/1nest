@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   RefreshControl,
+  Animated,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/ScreenContainer";
@@ -28,6 +29,93 @@ type CustomerRequestRow = {
     basePrice?: string | number | null;
   } | null;
 };
+
+function AnimatedRequestCard({
+  item,
+  index,
+  onPress,
+}: {
+  item: CustomerRequestRow;
+  index: number;
+  onPress: () => void;
+}) {
+  const mountAnim = useRef(new Animated.Value(0)).current;
+  const pressScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.timing(mountAnim, {
+      toValue: 1,
+      duration: 320,
+      delay: Math.min(index * 55, 320),
+      useNativeDriver: true,
+    }).start();
+  }, [index, mountAnim]);
+
+  function onPressIn() {
+    Animated.spring(pressScale, {
+      toValue: 0.974,
+      useNativeDriver: true,
+      speed: 36,
+      bounciness: 4,
+    }).start();
+  }
+
+  function onPressOut() {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 28,
+      bounciness: 6,
+    }).start();
+  }
+
+  const fee = item.service?.basePrice ?? item.service?.visitFee;
+  const translateY = mountAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [14, 0],
+  });
+
+  return (
+    <Animated.View
+      style={{
+        opacity: mountAnim,
+        transform: [{ translateY }, { scale: pressScale }],
+      }}
+    >
+      <TouchableOpacity
+        style={styles.card}
+        activeOpacity={0.94}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        onPress={onPress}
+      >
+        <View style={styles.cardTop}>
+          <Text style={styles.serviceName}>
+            {item.service?.name ?? "Service Request"}
+          </Text>
+          <Text style={styles.statusBadge}>{item.status ?? "NEW"}</Text>
+        </View>
+
+        {item.reference ? (
+          <Text style={styles.refText}>Ref: {item.reference}</Text>
+        ) : null}
+
+        {item.customerAddress ? (
+          <Text style={styles.addressText} numberOfLines={2}>
+            {item.customerAddress}
+          </Text>
+        ) : null}
+
+        <View style={styles.cardFooter}>
+          <Text style={styles.priceText}>
+            {fee != null ? `₹${String(fee)}` : "Estimate Pending"}
+          </Text>
+          <Text style={styles.viewLink}>View & Pay →</Text>
+        </View>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+}
 
 export default function CustomerRequestsScreen() {
   const router = useRouter();
@@ -59,28 +147,11 @@ export default function CustomerRequestsScreen() {
     loadRequests();
   }, [loadRequests]);
 
-  function handleBack() {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace("/dashboard");
-    }
-  }
-
   return (
-    <ScreenContainer backgroundColor="#f9fafb">
+    <ScreenContainer backgroundColor="#f8fafc">
       <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={handleBack}>
-            <Text style={styles.back}>← Back</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => router.push("/payables")}>
-            <Text style={styles.back}>Payables</Text>
-          </TouchableOpacity>
-        </View>
-
         <View style={styles.titleRow}>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.title}>My Requests</Text>
             <Text style={styles.subtitle}>
               Track status and pay for your submitted service requests.
@@ -88,6 +159,7 @@ export default function CustomerRequestsScreen() {
           </View>
           <TouchableOpacity
             style={styles.newBtn}
+            activeOpacity={0.88}
             onPress={() => router.push("/explore")}
           >
             <Text style={styles.newBtnText}>+ New</Text>
@@ -104,6 +176,7 @@ export default function CustomerRequestsScreen() {
           <FlatList
             data={requests}
             keyExtractor={(item) => item.id}
+            showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 28 }}
             refreshControl={
               <RefreshControl
@@ -117,49 +190,24 @@ export default function CustomerRequestsScreen() {
             }
             ListEmptyComponent={
               <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>No requests yet</Text>
                 <Text style={styles.emptyText}>
-                  No service requests found yet.
+                  Tap "+ New" to explore services and book your first request.
                 </Text>
               </View>
             }
-            renderItem={({ item }) => {
-              const fee = item.service?.basePrice ?? item.service?.visitFee;
-              return (
-                <TouchableOpacity
-                  style={styles.card}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/requests/[id]",
-                      params: { id: item.id },
-                    })
-                  }
-                >
-                  <View style={styles.cardTop}>
-                    <Text style={styles.serviceName}>
-                      {item.service?.name ?? "Service Request"}
-                    </Text>
-                    <Text style={styles.statusBadge}>{item.status ?? "NEW"}</Text>
-                  </View>
-
-                  {item.reference ? (
-                    <Text style={styles.refText}>Ref: {item.reference}</Text>
-                  ) : null}
-
-                  {item.customerAddress ? (
-                    <Text style={styles.addressText} numberOfLines={2}>
-                      {item.customerAddress}
-                    </Text>
-                  ) : null}
-
-                  <View style={styles.cardFooter}>
-                    <Text style={styles.priceText}>
-                      {fee != null ? `₹${String(fee)}` : "Estimate Pending"}
-                    </Text>
-                    <Text style={styles.viewLink}>View & Pay →</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            }}
+            renderItem={({ item, index }) => (
+              <AnimatedRequestCard
+                item={item}
+                index={index}
+                onPress={() =>
+                  router.push({
+                    pathname: "/requests/[id]",
+                    params: { id: item.id },
+                  })
+                }
+              />
+            )}
           />
         )}
       </View>
@@ -168,32 +216,26 @@ export default function CustomerRequestsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: "#f9fafb" },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
-  back: { color: "#4f46e5", fontWeight: "600", fontSize: 14 },
+  container: { flex: 1, paddingHorizontal: 18, paddingTop: 14 },
   titleRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
+    marginBottom: 10,
     gap: 10,
   },
-  title: { fontSize: 24, fontWeight: "bold", color: "#111827" },
-  subtitle: { fontSize: 13, color: "#6b7280", marginTop: 2 },
+  title: { fontSize: 21, fontWeight: "800", color: "#111827" },
+  subtitle: { fontSize: 12, color: "#6b7280", marginTop: 2 },
   newBtn: {
     backgroundColor: "#4f46e5",
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: 10,
+    borderRadius: 12,
   },
-  newBtnText: { color: "#ffffff", fontWeight: "700", fontSize: 13 },
+  newBtnText: { color: "#ffffff", fontWeight: "800", fontSize: 13 },
   card: {
     backgroundColor: "#ffffff",
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 16,
     marginTop: 12,
     borderWidth: 1,
@@ -207,7 +249,7 @@ const styles = StyleSheet.create({
   },
   serviceName: {
     fontSize: 16,
-    fontWeight: "700",
+    fontWeight: "800",
     color: "#111827",
     flex: 1,
   },
@@ -216,36 +258,41 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#4f46e5",
     backgroundColor: "#eef2ff",
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 999,
   },
   refText: {
-    marginTop: 6,
+    marginTop: 7,
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "700",
     color: "#374151",
   },
   addressText: {
     marginTop: 4,
     fontSize: 13,
     color: "#6b7280",
+    lineHeight: 18,
   },
   cardFooter: {
     marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#f3f4f6",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  priceText: { fontSize: 14, fontWeight: "700", color: "#111827" },
-  viewLink: { fontSize: 13, fontWeight: "700", color: "#4f46e5" },
+  priceText: { fontSize: 15, fontWeight: "800", color: "#111827" },
+  viewLink: { fontSize: 13, fontWeight: "800", color: "#4f46e5" },
   emptyCard: {
-    marginTop: 16,
+    marginTop: 14,
     backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 18,
+    padding: 18,
     borderWidth: 1,
     borderColor: "#e5e7eb",
   },
-  emptyText: { color: "#6b7280", fontSize: 13 },
+  emptyTitle: { fontSize: 15, fontWeight: "700", color: "#111827" },
+  emptyText: { color: "#6b7280", fontSize: 13, marginTop: 4 },
 });
