@@ -63,6 +63,12 @@ export default async function DashboardPage() {
           >
             My Payments
           </Link>
+          <Link
+            href="/dashboard/profile"
+            className="rounded-xl border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+          >
+            Profile
+          </Link>
         </div>
       </div>
 

@@ -72,6 +72,12 @@ export function SiteHeaderNav({ user }: { user: HeaderUser }) {
           {user ? (
             <>
               <Link
+                href="/dashboard/profile"
+                className="rounded-xl border border-gray-200 px-3.5 py-2 text-xs font-semibold text-gray-700 transition hover:border-gray-300 hover:bg-gray-50"
+              >
+                Profile
+              </Link>
+              <Link
                 href="/dashboard/estimates"
                 className="rounded-xl border border-gray-200 px-3.5 py-2 text-xs font-semibold text-gray-700 transition hover:border-gray-300 hover:bg-gray-50"
               >
@@ -151,7 +157,14 @@ export function SiteHeaderNav({ user }: { user: HeaderUser }) {
 
           <div className="mt-4 border-t border-gray-100 pt-4">
             {user ? (
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-3 gap-2">
+                <Link
+                  href="/dashboard/profile"
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-xl border border-gray-200 py-2.5 text-center text-xs font-semibold text-gray-800"
+                >
+                  Profile
+                </Link>
                 <Link
                   href="/dashboard/payments"
                   onClick={() => setMobileOpen(false)}
