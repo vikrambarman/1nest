@@ -12,7 +12,7 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Overview", group: "Operations" },
-  { href: "/services", label: "Services", group: "Operations" }, // <-- Naya link
+  { href: "/services", label: "Services", group: "Operations" },
   { href: "/requests", label: "Requests", group: "Operations" },
   { href: "/estimates", label: "Estimates", group: "Operations" },
   { href: "/customers", label: "Customers", group: "Operations" },
@@ -100,14 +100,25 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
   }, [profile.name]);
 
-  async function handleClearSession() {
+  if (pathname === "/login" || pathname.startsWith("/login/")) {
+    return <>{children}</>;
+  }
+
+  async function handleLogout() {
     setClearing(true);
     try {
-      const apiUrl =
-        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+      const apiUrl = (
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000"
+      ).replace(/\/+$/, "");
+      const token =
+        typeof window !== "undefined"
+          ? window.localStorage.getItem("admin_token")
+          : null;
+
       await fetch(`${apiUrl}/api/v1/auth/logout`, {
         method: "POST",
         credentials: "include",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       }).catch(() => {});
 
       if (typeof window !== "undefined") {
@@ -115,8 +126,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         window.localStorage.removeItem("admin_user");
       }
 
+      if (typeof document !== "undefined") {
+        document.cookie =
+          "onenest_session=; Path=/; Max-Age=0; SameSite=Lax";
+      }
+
       setProfile(DEFAULT_PROFILE);
       setDraftProfile(DEFAULT_PROFILE);
+      setProfileOpen(false);
+      router.replace("/login");
       router.refresh();
     } finally {
       setClearing(false);
@@ -183,7 +201,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         {renderNavGroup("Finance & Payouts", financeItems)}
       </nav>
 
-      {/* Bottom Profile Card */}
       <div className="border-t border-gray-200 p-3">
         <button
           type="button"
@@ -212,7 +229,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex bg-gray-50/40 text-gray-900">
-      {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-gray-200 bg-white">
         <div className="h-16 px-5 border-b border-gray-200 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
@@ -230,7 +246,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="flex-1 overflow-y-auto">{sidebarBody}</div>
       </aside>
 
-      {/* Mobile Drawer */}
       {mobileOpen ? (
         <div className="fixed inset-0 z-40 md:hidden flex">
           <div
@@ -255,9 +270,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
       ) : null}
 
-      {/* Main Column */}
       <div className="flex-1 md:pl-64 flex flex-col min-w-0">
-        {/* Topbar */}
         <header className="sticky top-0 z-20 h-16 border-b border-gray-200 bg-white/95 backdrop-blur px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -294,20 +307,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
-              onClick={handleClearSession}
+              onClick={handleLogout}
               disabled={clearing}
               className="rounded-xl border border-gray-200 bg-white px-3.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
             >
-              {clearing ? "Refreshing..." : "Refresh Session"}
+              {clearing ? "Signing out..." : "Logout"}
             </button>
           </div>
         </header>
 
-        {/* Page Body */}
         <div className="flex-1">{children}</div>
       </div>
 
-      {/* Admin Profile Modal */}
       {profileOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div

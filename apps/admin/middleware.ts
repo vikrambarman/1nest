@@ -1,51 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-function unauthorized() {
-  return new NextResponse("Authentication required", {
-    status: 401,
-    headers: {
-      "WWW-Authenticate": 'Basic realm="1nest Admin"',
-    },
-  });
-}
+const SESSION_COOKIE = "onenest_session";
 
 export function middleware(request: NextRequest) {
-  const username = process.env.ADMIN_USERNAME;
-  const password = process.env.ADMIN_PASSWORD;
+  const { pathname } = request.nextUrl;
 
-  if (!username || !password) {
-    return new NextResponse("Admin authentication is not configured", {
-      status: 503,
-    });
-  }
-
-  const authHeader = request.headers.get("authorization");
-
-  if (!authHeader?.startsWith("Basic ")) {
-    return unauthorized();
-  }
-
-  const base64Credentials = authHeader.split(" ")[1];
-
-  if (!base64Credentials) {
-    return unauthorized();
-  }
-
-  const decoded = atob(base64Credentials);
-  const separatorIndex = decoded.indexOf(":");
-
-  if (separatorIndex === -1) {
-    return unauthorized();
-  }
-
-  const user = decoded.slice(0, separatorIndex);
-  const pass = decoded.slice(separatorIndex + 1);
-
-  if (user === username && pass === password) {
+  if (pathname === "/login" || pathname.startsWith("/login/")) {
     return NextResponse.next();
   }
 
-  return unauthorized();
+  const sessionToken = request.cookies.get(SESSION_COOKIE)?.value;
+
+  if (!sessionToken) {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("next", pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  return NextResponse.next();
 }
 
 export const config = {

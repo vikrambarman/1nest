@@ -1,12 +1,40 @@
+import fs from "node:fs";
+import path from "node:path";
+import dotenv from "dotenv";
 import {
   PrismaClient,
   ServiceTier,
   ExecutionType,
   CollectionType,
   FieldType,
+  UserRole,
+  UserStatus,
 } from "@prisma/client";
 
+function loadEnvFiles() {
+  const repoRoot = path.resolve(__dirname, "../../..");
+  const candidates = [
+    path.join(repoRoot, ".env"),
+    path.join(repoRoot, ".env.local"),
+    path.join(__dirname, "../.env"),
+    path.join(__dirname, "../.env.local"),
+    path.join(repoRoot, "apps/api/.env"),
+    path.join(repoRoot, "apps/api/.env.local"),
+    path.join(repoRoot, "apps/admin/.env"),
+    path.join(repoRoot, "apps/admin/.env.local"),
+  ];
+
+  for (const envPath of candidates) {
+    if (fs.existsSync(envPath)) {
+      dotenv.config({ path: envPath, override: true });
+    }
+  }
+}
+
+loadEnvFiles();
+
 const prisma = new PrismaClient();
+
 
 type SeedField = {
   key: string;
@@ -1077,7 +1105,41 @@ async function seedService(service: SeedService) {
   }
 }
 
+async function seedAdminUser() {
+  const email = process.env.ADMIN_LOGIN_EMAIL?.trim().toLowerCase();
+  const phone = process.env.ADMIN_LOGIN_PHONE?.trim();
+  const name = (process.env.ADMIN_LOGIN_NAME || "Admin").trim();
+
+  if (!email || !phone) {
+    throw new Error(
+      "Missing ADMIN_LOGIN_EMAIL or ADMIN_LOGIN_PHONE in environment files"
+    );
+  }
+
+  await prisma.user.upsert({
+    where: { email },
+    update: {
+      phone,
+      name,
+      role: UserRole.ADMIN,
+      status: UserStatus.ACTIVE,
+    },
+    create: {
+      email,
+      phone,
+      name,
+      role: UserRole.ADMIN,
+      status: UserStatus.ACTIVE,
+    },
+  });
+
+  console.log(`Admin user seeded: ${email} (${phone})`);
+}
+
 async function main() {
+  console.log("Seeding admin user...");
+  await seedAdminUser();
+
   console.log("Seeding 33 categories...");
   await seedCategories();
 

@@ -22,5 +22,13 @@ export const verifyOtpSchema = z.object({
     .or(z.literal("")),
 });
 
+
+export const adminLoginSchema = z.object({
+  email: z.string().trim().email("Enter a valid admin email"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
+export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
+
 export type SendOtpInput = z.infer<typeof sendOtpSchema>;
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;

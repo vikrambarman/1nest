@@ -5,6 +5,7 @@ import { signSessionToken } from "@/lib/jwt";
 import { getOtpProvider } from "@/modules/auth/otp-provider";
 import type { SendOtpInput, VerifyOtpInput } from "@/modules/auth/auth.schema";
 import type { User } from "@1nest/db";
+import type { AdminLoginInput } from "@/modules/auth/auth.schema";
 
 const SESSION_DAYS = 7;
 
@@ -206,4 +207,67 @@ export async function revokeSession(sessionId: string) {
       revokedAt: new Date(),
     },
   });
+}
+
+
+export async function loginAdmin(
+  input: AdminLoginInput,
+  meta: {
+    userAgent?: string;
+    ipAddress?: string;
+  }
+) {
+  const email = input.email.trim().toLowerCase();
+  const configuredEmail = process.env.ADMIN_LOGIN_EMAIL?.trim().toLowerCase();
+  const configuredPassword = process.env.ADMIN_LOGIN_PASSWORD;
+
+  if (!configuredEmail || !configuredPassword) {
+    throw new AppError("ADMIN_AUTH_NOT_CONFIGURED", 503, {
+      message: "Admin login credentials are not configured",
+    });
+  }
+
+  if (email !== configuredEmail || input.password !== configuredPassword) {
+    throw new AppError("INVALID_ADMIN_CREDENTIALS", 401, {
+      message: "Invalid admin email or password",
+    });
+  }
+
+  const adminUser = await prisma.user.findFirst({
+    where: {
+      email,
+      role: "ADMIN",
+      status: "ACTIVE",
+    },
+  });
+
+  if (!adminUser) {
+    throw new AppError("ADMIN_ACCOUNT_NOT_FOUND", 403, {
+      message: "Active admin user record not found",
+    });
+  }
+
+  const sessionExpiresAt = new Date(
+    Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000
+  );
+
+  const session = await prisma.userSession.create({
+    data: {
+      userId: adminUser.id,
+      userAgent: meta.userAgent ?? null,
+      ipAddress: meta.ipAddress ?? null,
+      expiresAt: sessionExpiresAt,
+    },
+  });
+
+  const token = await signSessionToken({
+    userId: adminUser.id,
+    sessionId: session.id,
+    role: adminUser.role,
+  });
+
+  return {
+    token,
+    user: sanitizeUser(adminUser),
+  };
 }
