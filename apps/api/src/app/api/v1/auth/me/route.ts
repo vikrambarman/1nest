@@ -1,8 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { ok, fail } from "@/lib/api-response";
 import { getSessionContext, requireSessionContext } from "@/lib/session";
-import { NextRequest } from "next/server";
-import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/lib/errors";
 import { handleApiError } from "@/lib/error-handler";
@@ -20,19 +19,18 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.json(
-  ok({
-    user: {
-      id: context.user.id,
-      phone: context.user.phone,
-      name: context.user.name,
-      email: context.user.email,
-      role: context.user.role,
-      status: context.user.status,
-    },
-  })
-);
+    ok({
+      user: {
+        id: context.user.id,
+        phone: context.user.phone,
+        name: context.user.name,
+        email: context.user.email,
+        role: context.user.role,
+        status: context.user.status,
+      },
+    })
+  );
 }
-
 
 const updateProfileSchema = z.object({
   name: z
@@ -96,7 +94,7 @@ export async function PATCH(request: NextRequest) {
       },
     });
 
-    return ok({ user: updatedUser });
+    return NextResponse.json(ok({ user: updatedUser }));
   } catch (error) {
     return handleApiError(error);
   }
