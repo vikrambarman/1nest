@@ -6,6 +6,31 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
+const customerJobsInclude = {
+  orderBy: { createdAt: "desc" as const },
+  take: 1,
+  select: {
+    id: true,
+    jobNumber: true,
+    status: true,
+    scheduledAt: true,
+    startedAt: true,
+    arrivedAt: true,
+    completedAt: true,
+    currentLat: true,
+    currentLng: true,
+    lastLocationAt: true,
+    locationSharingEnabled: true,
+    worker: {
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+      },
+    },
+  },
+};
+
 export async function GET(request: Request) {
   try {
     const { user } = await requireSessionContext(request);
@@ -23,6 +48,7 @@ export async function GET(request: Request) {
             basePrice: true,
           },
         },
+        jobs: customerJobsInclude,
       },
       orderBy: { createdAt: "desc" },
       take: 100,

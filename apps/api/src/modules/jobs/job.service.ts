@@ -5,6 +5,7 @@ import {
   assignJobSchema,
   updateJobStatusSchema,
 } from "@/modules/jobs/job.schema";
+import { getMapProvider } from "@/modules/geo/map-provider";
 import { JobStatus, RequestStatus, UserRole } from "@1nest/db";
 
 const allowedWorkerTransitions: Record<JobStatus, JobStatus[]> = {
@@ -15,6 +16,14 @@ const allowedWorkerTransitions: Record<JobStatus, JobStatus[]> = {
   IN_PROGRESS: ["COMPLETED", "CANCELLED"],
   COMPLETED: [],
   CANCELLED: [],
+};
+
+const JOB_TO_REQUEST_STATUS: Partial<Record<JobStatus, RequestStatus>> = {
+  [JobStatus.ON_THE_WAY]: RequestStatus.WORK_IN_PROGRESS,
+  [JobStatus.ARRIVED]: RequestStatus.WORK_IN_PROGRESS,
+  [JobStatus.IN_PROGRESS]: RequestStatus.WORK_IN_PROGRESS,
+  [JobStatus.COMPLETED]: RequestStatus.COMPLETED,
+  [JobStatus.CANCELLED]: RequestStatus.CANCELLED,
 };
 
 async function generateJobNumber(): Promise<string> {
@@ -89,6 +98,7 @@ export async function createJob(body: unknown) {
   }
 
   const jobNumber = await generateJobNumber();
+  const initialStatus = worker ? JobStatus.ASSIGNED : JobStatus.UNASSIGNED;
 
   const job = await prisma.$transaction(async (tx) => {
     const created = await tx.job.create({
@@ -96,7 +106,7 @@ export async function createJob(body: unknown) {
         jobNumber,
         requestId: request.id,
         workerId: worker?.id ?? null,
-        status: worker ? JobStatus.ASSIGNED : JobStatus.UNASSIGNED,
+        status: initialStatus,
         scheduledAt: input.scheduledAt ?? null,
         notes: input.notes ?? null,
       },
@@ -279,6 +289,8 @@ export async function getWorkerJobById(id: string, userId: string) {
           customerName: true,
           customerPhone: true,
           customerAddress: true,
+          customerLat: true,
+          customerLng: true,
           notes: true,
           service: {
             select: {
@@ -297,7 +309,117 @@ export async function getWorkerJobById(id: string, userId: string) {
     throw new AppError("JOB_NOT_FOUND", 404);
   }
 
-  return job;
+  const navigationUrl = getMapProvider().getDirectionsUrl({
+    destinationLat: job.request.customerLat,
+    destinationLng: job.request.customerLng,
+    destinationAddress: job.request.customerAddress,
+    originLat: job.currentLat,
+    originLng: job.currentLng,
+  });
+
+  return {
+    ...job,
+    navigationUrl,
+  };
+}
+
+export async function updateAdminJob(id: string, body: unknown) {
+  const input = updateJobStatusSchema.parse(body);
+
+  const existingJob = await prisma.job.findUnique({
+    where: { id },
+    include: {
+      request: true,
+    },
+  });
+
+  if (!existingJob) {
+    throw new AppError("JOB_NOT_FOUND", 404);
+  }
+
+  const nextStatus = input.status as JobStatus;
+  const statusChanged = existingJob.status !== nextStatus;
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const data: Record<string, unknown> = {
+      status: nextStatus,
+    };
+
+    if (input.note !== undefined) {
+      data.notes = input.note;
+    }
+
+    if (nextStatus === JobStatus.ON_THE_WAY && !existingJob.startedAt) {
+      data.startedAt = new Date();
+    }
+
+    if (nextStatus === JobStatus.ARRIVED && !existingJob.arrivedAt) {
+      data.arrivedAt = new Date();
+    }
+
+    if (nextStatus === JobStatus.COMPLETED) {
+      data.completedAt = existingJob.completedAt ?? new Date();
+      data.locationSharingEnabled = false;
+    }
+
+    if (nextStatus === JobStatus.CANCELLED) {
+      data.cancellationReason =
+        input.cancellationReason ??
+        input.note ??
+        existingJob.cancellationReason ??
+        null;
+      data.locationSharingEnabled = false;
+    }
+
+    const updatedJob = await tx.job.update({
+      where: { id },
+      data,
+    });
+
+    if (statusChanged || input.note) {
+      await tx.jobStatusHistory.create({
+        data: {
+          jobId: id,
+          fromStatus: existingJob.status,
+          toStatus: nextStatus,
+          note:
+            input.note ??
+            (statusChanged
+              ? `Status updated by admin from ${existingJob.status} to ${nextStatus}`
+              : "Job notes updated by admin"),
+        },
+      });
+    }
+
+    const mappedRequestStatus = JOB_TO_REQUEST_STATUS[nextStatus];
+    if (
+      statusChanged &&
+      mappedRequestStatus &&
+      existingJob.request &&
+      existingJob.request.status !== mappedRequestStatus &&
+      existingJob.request.status !== RequestStatus.CLOSED
+    ) {
+      await tx.serviceRequest.update({
+        where: { id: existingJob.requestId },
+        data: { status: mappedRequestStatus },
+      });
+
+      await tx.requestStatusHistory.create({
+        data: {
+          requestId: existingJob.requestId,
+          fromStatus: existingJob.request.status,
+          toStatus: mappedRequestStatus,
+          note:
+            input.note ??
+            `Job ${existingJob.jobNumber} status updated via admin to ${nextStatus}`,
+        },
+      });
+    }
+
+    return updatedJob;
+  });
+
+  return updated;
 }
 
 export async function updateWorkerJobStatus(
@@ -321,9 +443,10 @@ export async function updateWorkerJobStatus(
     throw new AppError("JOB_NOT_FOUND", 404);
   }
 
+  const nextJobStatus = input.status as JobStatus;
   const allowed = allowedWorkerTransitions[job.status] ?? [];
 
-  if (!allowed.includes(input.status as JobStatus)) {
+  if (!allowed.includes(nextJobStatus)) {
     throw new AppError("INVALID_JOB_STATUS_TRANSITION", 400, {
       from: job.status,
       to: input.status,
@@ -332,23 +455,25 @@ export async function updateWorkerJobStatus(
 
   const updated = await prisma.$transaction(async (tx) => {
     const data: Record<string, unknown> = {
-      status: input.status,
+      status: nextJobStatus,
     };
 
-    if (input.status === JobStatus.ON_THE_WAY) {
+    if (nextJobStatus === JobStatus.ON_THE_WAY) {
       data.startedAt = new Date();
     }
 
-    if (input.status === JobStatus.ARRIVED) {
+    if (nextJobStatus === JobStatus.ARRIVED) {
       data.arrivedAt = new Date();
     }
 
-    if (input.status === JobStatus.COMPLETED) {
+    if (nextJobStatus === JobStatus.COMPLETED) {
       data.completedAt = new Date();
+      data.locationSharingEnabled = false;
     }
 
-    if (input.status === JobStatus.CANCELLED) {
+    if (nextJobStatus === JobStatus.CANCELLED) {
       data.cancellationReason = input.cancellationReason ?? input.note ?? null;
+      data.locationSharingEnabled = false;
     }
 
     const updatedJob = await tx.job.update({
@@ -360,26 +485,32 @@ export async function updateWorkerJobStatus(
       data: {
         jobId: id,
         fromStatus: job.status,
-        toStatus: input.status as JobStatus,
+        toStatus: nextJobStatus,
         note: input.note ?? null,
       },
     });
 
+    const mappedRequestStatus = JOB_TO_REQUEST_STATUS[nextJobStatus];
+    const prevRequestStatus = job.request.status;
+
     if (
-      input.status === JobStatus.COMPLETED &&
-      job.request.status === RequestStatus.WORK_IN_PROGRESS
+      mappedRequestStatus &&
+      prevRequestStatus !== mappedRequestStatus &&
+      prevRequestStatus !== RequestStatus.CLOSED
     ) {
       await tx.serviceRequest.update({
         where: { id: job.requestId },
-        data: { status: RequestStatus.COMPLETED },
+        data: { status: mappedRequestStatus },
       });
 
       await tx.requestStatusHistory.create({
         data: {
           requestId: job.requestId,
-          fromStatus: RequestStatus.WORK_IN_PROGRESS,
-          toStatus: RequestStatus.COMPLETED,
-          note: `Job ${job.jobNumber} completed`,
+          fromStatus: prevRequestStatus,
+          toStatus: mappedRequestStatus,
+          note:
+            input.note ??
+            `Job ${job.jobNumber} status updated to ${nextJobStatus}`,
         },
       });
     }

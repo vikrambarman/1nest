@@ -30,6 +30,33 @@ export async function GET(request: Request, context: RouteContext) {
             visitFee: true,
           },
         },
+        jobs: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            jobNumber: true,
+            status: true,
+            scheduledAt: true,
+            startedAt: true,
+            arrivedAt: true,
+            completedAt: true,
+            currentLat: true,
+            currentLng: true,
+            lastLocationAt: true,
+            locationSharingEnabled: true,
+            worker: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+              },
+            },
+            history: {
+              orderBy: { createdAt: "desc" },
+            },
+          },
+        },
         history: {
           orderBy: { createdAt: "desc" },
         },

@@ -210,6 +210,30 @@ export default function AdminRequestDetailPage() {
     }
   }
 
+  async function handleQuickStartWork() {
+    if (!id) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      await adminOpsRequest(`/api/v1/admin/requests/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: {
+          status: "WORK_IN_PROGRESS",
+          historyNote:
+            "Fixed-price TIER1 request moved to WORK_IN_PROGRESS for worker assignment",
+        },
+      });
+      setStatus("WORK_IN_PROGRESS");
+      setMessage("Request moved to WORK_IN_PROGRESS. Ready to assign worker.");
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update status");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleDelete() {
     setSaving(true);
     setError("");
@@ -232,7 +256,9 @@ export default function AdminRequestDetailPage() {
   const jobs = Array.isArray(reqDetail?.jobs) ? reqDetail.jobs : [];
   const history = Array.isArray(reqDetail?.history) ? reqDetail.history : [];
 
+  const isTier1 = reqDetail?.service?.tier === "TIER1";
   const paymentSummary = useMemo(() => summarizePayments(payments), [payments]);
+  const isBookingPaid = paymentSummary.paidAmount > 0;
 
   const latestEstimateTotal = useMemo(() => {
     if (estimates.length === 0) return 0;
@@ -262,6 +288,11 @@ export default function AdminRequestDetailPage() {
                 >
                   {reqDetail.status}
                 </span>
+                {reqDetail.service?.tier ? (
+                  <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+                    {reqDetail.service.tier}
+                  </span>
+                ) : null}
               </>
             ) : null}
           </div>
@@ -330,14 +361,15 @@ export default function AdminRequestDetailPage() {
 
             <div className="rounded-2xl border border-gray-200 bg-white p-4">
               <p className="text-xs font-medium text-gray-500">
-                Latest Estimate
+                {isTier1 ? "Pricing Mode" : "Latest Estimate"}
               </p>
               <p className="mt-1.5 text-2xl font-semibold text-gray-900">
-                ₹{latestEstimateTotal.toFixed(2)}
+                {isTier1 ? "Fixed (TIER1)" : `₹${latestEstimateTotal.toFixed(2)}`}
               </p>
               <p className="mt-1 text-xs text-gray-500">
-                {estimates.length} estimate
-                {estimates.length === 1 ? "" : "s"}
+                {isTier1
+                  ? "No estimate required"
+                  : `${estimates.length} estimate${estimates.length === 1 ? "" : "s"}`}
               </p>
             </div>
 
@@ -483,7 +515,7 @@ export default function AdminRequestDetailPage() {
             </form>
           </div>
 
-          {/* Linked Jobs, Estimates, Payments & History */}
+          {/* Linked Jobs & Payments */}
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="rounded-2xl border border-gray-200 bg-white p-5">
               <h2 className="text-base font-semibold text-gray-900">
@@ -560,43 +592,97 @@ export default function AdminRequestDetailPage() {
             </section>
           </div>
 
+          {/* Tier-Aware Workflow Block + Status History */}
           <div className="grid gap-6 lg:grid-cols-2">
-            <section className="rounded-2xl border border-gray-200 bg-white p-5">
-              <h2 className="text-base font-semibold text-gray-900">
-                Estimates ({estimates.length})
-              </h2>
-              {estimates.length === 0 ? (
-                <p className="mt-3 text-sm text-gray-600">
-                  No estimates created yet.
+            {isTier1 ? (
+              <section className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-5">
+                <h2 className="text-base font-semibold text-gray-900">
+                  TIER1 Fixed-Price Workflow (No Estimate Needed)
+                </h2>
+                <p className="mt-2 text-sm text-gray-700">
+                  Estimates are skipped for TIER1 fixed-price services. Once
+                  payment is confirmed, move the request to{" "}
+                  <span className="font-mono text-xs font-semibold">
+                    WORK_IN_PROGRESS
+                  </span>{" "}
+                  and assign a worker directly.
                 </p>
-              ) : (
-                <div className="mt-4 space-y-2.5 text-sm">
-                  {estimates.map((est) => (
-                    <div
-                      key={est.id}
-                      className="flex items-center justify-between rounded-xl border border-gray-100 p-3"
+
+                {!isBookingPaid ? (
+                  <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                    Awaiting confirmed booking payment before starting work or
+                    assigning a worker.
+                  </div>
+                ) : null}
+
+                <div className="mt-4 flex flex-wrap gap-3">
+                  {isBookingPaid &&
+                  reqDetail.status !== "WORK_IN_PROGRESS" &&
+                  reqDetail.status !== "COMPLETED" &&
+                  reqDetail.status !== "CLOSED" &&
+                  reqDetail.status !== "CANCELLED" ? (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={handleQuickStartWork}
+                      className="rounded-xl bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
                     >
-                      <div>
-                        <p className="font-mono text-xs font-semibold text-gray-900">
-                          {est.estimateNumber}
-                        </p>
-                        <p className="mt-0.5 text-xs text-gray-500">
-                          {new Date(est.createdAt).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-semibold text-gray-900">
-                          ₹{Number(est.totalAmount || 0).toFixed(2)}
-                        </p>
-                        <span className="mt-1 inline-flex rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-700">
-                          {est.status}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
+                      {saving ? "Updating..." : "Move to WORK_IN_PROGRESS"}
+                    </button>
+                  ) : null}
+
+                  {isBookingPaid ? (
+                    <Link
+                      href="/jobs"
+                      className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                    >
+                      Assign Worker in Jobs →
+                    </Link>
+                  ) : (
+                    <span className="cursor-not-allowed rounded-xl bg-gray-200 px-4 py-2 text-sm font-medium text-gray-500">
+                      Assign Worker (Locked until paid)
+                    </span>
+                  )}
                 </div>
-              )}
-            </section>
+              </section>
+            ) : (
+              <section className="rounded-2xl border border-gray-200 bg-white p-5">
+                <h2 className="text-base font-semibold text-gray-900">
+                  Estimates ({estimates.length})
+                </h2>
+                {estimates.length === 0 ? (
+                  <p className="mt-3 text-sm text-gray-600">
+                    No estimates created yet.
+                  </p>
+                ) : (
+                  <div className="mt-4 space-y-2.5 text-sm">
+                    {estimates.map((est) => (
+                      <div
+                        key={est.id}
+                        className="flex items-center justify-between rounded-xl border border-gray-100 p-3"
+                      >
+                        <div>
+                          <p className="font-mono text-xs font-semibold text-gray-900">
+                            {est.estimateNumber}
+                          </p>
+                          <p className="mt-0.5 text-xs text-gray-500">
+                            {new Date(est.createdAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-semibold text-gray-900">
+                            ₹{Number(est.totalAmount || 0).toFixed(2)}
+                          </p>
+                          <span className="mt-1 inline-flex rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-700">
+                            {est.status}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
 
             <section className="rounded-2xl border border-gray-200 bg-white p-5">
               <h2 className="text-base font-semibold text-gray-900">

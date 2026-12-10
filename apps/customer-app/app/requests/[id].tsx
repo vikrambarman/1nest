@@ -9,6 +9,7 @@ import {
   Alert,
   RefreshControl,
   Animated,
+  Linking,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/ScreenContainer";
@@ -43,6 +44,40 @@ type RequestDetailData = {
   history?: RequestHistoryItem[];
 };
 
+type TrackingPayload = {
+  requestId: string;
+  reference: string;
+  requestStatus: string;
+  trackingFeatureEnabled: boolean;
+  job: {
+    id: string;
+    jobNumber: string;
+    status: string;
+    scheduledAt: string | null;
+    startedAt: string | null;
+    arrivedAt: string | null;
+    completedAt: string | null;
+    worker: {
+      id: string;
+      name: string | null;
+      phone: string;
+    } | null;
+    liveLocation: {
+      lat: number;
+      lng: number;
+      lastLocationAt: string | null;
+      mapUrl: string | null;
+    } | null;
+  } | null;
+};
+
+const ACTIVE_JOB_STATUSES = new Set([
+  "ASSIGNED",
+  "ON_THE_WAY",
+  "ARRIVED",
+  "IN_PROGRESS",
+]);
+
 export default function RequestDetailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
@@ -51,6 +86,7 @@ export default function RequestDetailScreen() {
   const requestId = params.id ?? "";
 
   const [detail, setDetail] = useState<RequestDetailData | null>(null);
+  const [tracking, setTracking] = useState<TrackingPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -67,6 +103,23 @@ export default function RequestDetailScreen() {
     }
   }, [loading, detail, cardAnim]);
 
+  const loadTracking = useCallback(async () => {
+    if (!token || !requestId) return;
+    try {
+      const res = await apiRequest<unknown>(
+        `/api/v1/customer/requests/${encodeURIComponent(requestId)}/tracking`,
+        { token }
+      );
+      const data =
+        res && typeof res === "object" && "data" in res && (res as { data?: unknown }).data
+          ? ((res as { data: TrackingPayload }).data)
+          : (res as TrackingPayload);
+      setTracking(data);
+    } catch {
+      // Ignore transient tracking polling error
+    }
+  }, [token, requestId]);
+
   const loadDetail = useCallback(async () => {
     if (!token || !requestId) {
       setLoading(false);
@@ -75,10 +128,13 @@ export default function RequestDetailScreen() {
     }
 
     try {
-      const data = await apiRequest<RequestDetailData>(
-        `/api/v1/customer/requests/${encodeURIComponent(requestId)}`,
-        { token }
-      );
+      const [data] = await Promise.all([
+        apiRequest<RequestDetailData>(
+          `/api/v1/customer/requests/${encodeURIComponent(requestId)}`,
+          { token }
+        ),
+        loadTracking(),
+      ]);
       setDetail(data);
     } catch (error) {
       Alert.alert(
@@ -89,21 +145,37 @@ export default function RequestDetailScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [token, requestId]);
+  }, [token, requestId, loadTracking]);
 
   useEffect(() => {
     loadDetail();
   }, [loadDetail]);
 
+  useEffect(() => {
+    const jobStatus = tracking?.job?.status ?? "";
+    if (!ACTIVE_JOB_STATUSES.has(jobStatus)) return;
+
+    const timer = setInterval(() => {
+      loadTracking();
+    }, 15000);
+
+    return () => clearInterval(timer);
+  }, [tracking?.job?.status, loadTracking]);
+
   const formEntries = Object.entries(detail?.formData ?? {}).filter(
     ([, val]) => val !== undefined && val !== null && String(val).trim() !== ""
   );
+
+  const activeJob = tracking?.job ?? null;
+  const liveLoc = activeJob?.liveLocation ?? null;
 
   return (
     <ScreenContainer
       backgroundColor="#f8fafc"
       headerTitle="Request Details"
-      headerSubtitle={detail?.reference ? `Ref: ${detail.reference}` : "Live Status & Timeline"}
+      headerSubtitle={
+        detail?.reference ? `Ref: ${detail.reference}` : "Live Status & Timeline"
+      }
     >
       <ScrollView
         contentContainerStyle={styles.content}
@@ -176,6 +248,66 @@ export default function RequestDetailScreen() {
                 <Text style={styles.payBtnText}>Go to Payables & Pay Now →</Text>
               </TouchableOpacity>
             </View>
+
+            {activeJob ? (
+              <View style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.sectionTitle}>Assigned Professional & Tracking</Text>
+                  <View style={styles.jobBadge}>
+                    <Text style={styles.jobBadgeText}>
+                      {activeJob.status.replaceAll("_", " ")}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={styles.label}>Job Number</Text>
+                <Text style={styles.value}>{activeJob.jobNumber}</Text>
+
+                {activeJob.worker ? (
+                  <>
+                    <Text style={styles.label}>Technician / Partner</Text>
+                    <Text style={styles.value}>
+                      {activeJob.worker.name || "1nest Partner"} •{" "}
+                      {activeJob.worker.phone}
+                    </Text>
+                  </>
+                ) : null}
+
+                {liveLoc ? (
+                  <View style={styles.liveBox}>
+                    <View style={styles.liveHeader}>
+                      <View style={styles.liveDot} />
+                      <Text style={styles.liveTitle}>
+                        Partner Live Location Active
+                      </Text>
+                    </View>
+                    <Text style={styles.liveMeta}>
+                      Coordinates: {liveLoc.lat.toFixed(5)}, {liveLoc.lng.toFixed(5)}
+                      {liveLoc.lastLocationAt
+                        ? ` • Updated ${new Date(
+                            liveLoc.lastLocationAt
+                          ).toLocaleTimeString()}`
+                        : ""}
+                    </Text>
+                    {liveLoc.mapUrl ? (
+                      <TouchableOpacity
+                        style={styles.mapBtn}
+                        onPress={() => Linking.openURL(liveLoc.mapUrl!)}
+                      >
+                        <Text style={styles.mapBtnText}>
+                          Open Live Location on Map →
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                ) : ACTIVE_JOB_STATUSES.has(activeJob.status) ? (
+                  <Text style={styles.trackingHint}>
+                    Live GPS sharing activates automatically once your assigned
+                    partner starts transit.
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
 
             <View style={styles.card}>
               <Text style={styles.sectionTitle}>Customer & Location</Text>
@@ -316,6 +448,63 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#e5e7eb",
     marginBottom: 14,
+  },
+  jobBadge: {
+    backgroundColor: "#eef2ff",
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  jobBadgeText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#4338ca",
+  },
+  liveBox: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: "#ecfdf5",
+    borderWidth: 1,
+    borderColor: "#a7f3d0",
+  },
+  liveHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  liveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#10b981",
+  },
+  liveTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#065f46",
+  },
+  liveMeta: {
+    marginTop: 4,
+    fontSize: 12,
+    color: "#047857",
+  },
+  mapBtn: {
+    marginTop: 10,
+    backgroundColor: "#059669",
+    borderRadius: 10,
+    paddingVertical: 9,
+    alignItems: "center",
+  },
+  mapBtnText: {
+    color: "#ffffff",
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  trackingHint: {
+    marginTop: 10,
+    fontSize: 12,
+    color: "#6b7280",
   },
   label: {
     marginTop: 10,

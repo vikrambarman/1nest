@@ -21,19 +21,43 @@ import {
   Platform,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { requireOptionalNativeModule } from "expo-modules-core";
 import { ScreenContainer } from "@/components/ScreenContainer";
 import { useAuth } from "@/lib/auth";
 import {
+  createSavedAddress,
   createServiceBookingRequest,
   fetchCategories,
+  fetchSavedAddresses,
   fetchServiceBySlug,
   fetchServices,
   getCategoryVisualMeta,
   getTrendingServices,
+  reverseGeocodeLocation,
+  type SavedAddressItem,
   type ServiceCategoryItem,
   type ServiceCatalogItem,
   type ServiceDynamicField,
 } from "@/lib/services";
+
+type LocationModule = typeof import("expo-location");
+
+function getLocationModule(): LocationModule | null {
+  try {
+    const nativeExpoLocation = requireOptionalNativeModule("ExpoLocation");
+    if (!nativeExpoLocation) {
+      return null;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require("expo-location") as LocationModule;
+    if (!mod || typeof mod.getCurrentPositionAsync !== "function") {
+      return null;
+    }
+    return mod;
+  } catch {
+    return null;
+  }
+}
 
 const SLOT_OPTIONS = [
   "Morning (9 AM - 12 PM)",
@@ -193,9 +217,7 @@ function AnimatedServiceCard({
               {displayPrice != null ? "Starting From" : "Custom Quote"}
             </Text>
             <Text style={styles.price}>
-              {displayPrice != null
-                ? `₹${String(displayPrice)}`
-                : "Estimate"}
+              {displayPrice != null ? `₹${String(displayPrice)}` : "Estimate"}
             </Text>
           </View>
 
@@ -258,6 +280,16 @@ export default function ExploreScreen() {
   const [customerPhone, setCustomerPhone] = useState(user?.phone ?? "");
   const [cityOrArea, setCityOrArea] = useState("Ambikapur");
   const [customerAddress, setCustomerAddress] = useState("");
+  const [customerLat, setCustomerLat] = useState<number | null>(null);
+  const [customerLng, setCustomerLng] = useState<number | null>(null);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddressItem[]>([]);
+  const [selectedSavedAddressId, setSelectedSavedAddressId] = useState<
+    string | null
+  >(null);
+  const [fetchingLocation, setFetchingLocation] = useState(false);
+  const [locationHint, setLocationHint] = useState("");
+  const [saveAddressForFuture, setSaveAddressForFuture] = useState(false);
+
   const [preferredSlot, setPreferredSlot] = useState(SLOT_OPTIONS[0]);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -272,6 +304,31 @@ export default function ExploreScreen() {
     if (user?.name && !customerName) setCustomerName(user.name);
     if (user?.phone && !customerPhone) setCustomerPhone(user.phone);
   }, [user, customerName, customerPhone]);
+
+  useEffect(() => {
+    if (!bookingModalVisible || !token) return;
+    let mounted = true;
+
+    fetchSavedAddresses(token)
+      .then((list) => {
+        if (!mounted) return;
+        setSavedAddresses(list);
+        const def = list.find((item) => item.isDefault) ?? list[0];
+        if (def && !customerAddress.trim()) {
+          setSelectedSavedAddressId(def.id);
+          setCustomerAddress(def.addressLine);
+          if (def.city) setCityOrArea(def.city);
+          if (typeof def.lat === "number") setCustomerLat(def.lat);
+          if (typeof def.lng === "number") setCustomerLng(def.lng);
+          setLocationHint(`Using saved address: ${def.label}`);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      mounted = false;
+    };
+  }, [bookingModalVisible, token, customerAddress]);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -297,6 +354,7 @@ export default function ExploreScreen() {
       setSelectedService(srv);
       setBookingModalVisible(true);
       setActiveDateField(null);
+      setLocationHint("");
 
       const existingFields = Array.isArray(srv.fields) ? srv.fields : [];
       setDynamicValues(buildInitialDynamicValues(existingFields));
@@ -327,6 +385,69 @@ export default function ExploreScreen() {
   function closeBookingModal() {
     setBookingModalVisible(false);
     setActiveDateField(null);
+  }
+
+  async function handleUseCurrentLocation() {
+    const Location = getLocationModule();
+    if (!Location) {
+      Alert.alert(
+        "Dev Build Required",
+        "GPS auto-location requires a custom Android dev build (npx expo run:android) and is unavailable in Expo Go. You can enter your address or pick a saved address manually."
+      );
+      return;
+    }
+
+    setFetchingLocation(true);
+    setLocationHint("");
+    setSelectedSavedAddressId(null);
+
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert(
+          "Location Permission Required",
+          "Please allow location access to detect your current address automatically."
+        );
+        return;
+      }
+
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      setCustomerLat(lat);
+      setCustomerLng(lng);
+
+      const rev = await reverseGeocodeLocation(lat, lng, token).catch(
+        () => null
+      );
+      if (rev?.formattedAddress) {
+        setCustomerAddress(rev.formattedAddress);
+        if (rev.city) setCityOrArea(rev.city);
+        setLocationHint("Current GPS location detected.");
+      } else {
+        setCustomerAddress(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+        setLocationHint(`Coordinates captured (${lat.toFixed(5)}, ${lng.toFixed(5)}).`);
+      }
+    } catch (err) {
+      Alert.alert(
+        "Unable to Detect Location",
+        err instanceof Error ? err.message : "Could not fetch current location."
+      );
+    } finally {
+      setFetchingLocation(false);
+    }
+  }
+
+  function handleSelectSavedAddress(addr: SavedAddressItem) {
+    setSelectedSavedAddressId(addr.id);
+    setCustomerAddress(addr.addressLine);
+    if (addr.city) setCityOrArea(addr.city);
+    setCustomerLat(typeof addr.lat === "number" ? addr.lat : null);
+    setCustomerLng(typeof addr.lng === "number" ? addr.lng : null);
+    setLocationHint(`Selected ${addr.label}`);
   }
 
   useEffect(() => {
@@ -483,6 +604,22 @@ export default function ExploreScreen() {
 
     setSubmitting(true);
     try {
+      let resolvedAddressId = selectedSavedAddressId;
+
+      if (token && saveAddressForFuture && !selectedSavedAddressId) {
+        const createdAddr = await createSavedAddress(token, {
+          label: "Saved Location",
+          addressLine: cleanAddress,
+          city: cityOrArea.trim() || "Ambikapur",
+          lat: customerLat,
+          lng: customerLng,
+          isDefault: savedAddresses.length === 0,
+        }).catch(() => null);
+        if (createdAddr?.id) {
+          resolvedAddressId = createdAddr.id;
+        }
+      }
+
       const created = await createServiceBookingRequest(
         {
           serviceId: selectedService.id,
@@ -490,6 +627,9 @@ export default function ExploreScreen() {
           customerName: cleanName,
           customerPhone: cleanPhone,
           customerAddress: cleanAddress,
+          customerLat,
+          customerLng,
+          savedAddressId: resolvedAddressId,
           notes: combinedNotes,
           formData: normalizedFormData,
         },
@@ -515,6 +655,11 @@ export default function ExploreScreen() {
       setSelectedService(null);
       setDynamicValues({});
       setCustomerAddress("");
+      setCustomerLat(null);
+      setCustomerLng(null);
+      setSelectedSavedAddressId(null);
+      setSaveAddressForFuture(false);
+      setLocationHint("");
       setNotes("");
 
       Alert.alert(
@@ -671,8 +816,7 @@ export default function ExploreScreen() {
     outputRange: [12, 0],
   });
 
-  const modalServicePrice =
-    selectedService?.basePrice ?? selectedService?.price;
+  const modalServicePrice = selectedService?.basePrice ?? selectedService?.price;
 
   return (
     <ScreenContainer backgroundColor="#f8fafc">
@@ -929,15 +1073,87 @@ export default function ExploreScreen() {
                 onChangeText={setCityOrArea}
               />
 
-              <Text style={styles.fieldLabel}>Complete Service Address *</Text>
+              <View style={styles.addressHeaderRow}>
+                <Text style={styles.fieldLabel}>Complete Service Address *</Text>
+                <TouchableOpacity
+                  style={styles.gpsBtn}
+                  disabled={fetchingLocation}
+                  onPress={handleUseCurrentLocation}
+                >
+                  <Text style={styles.gpsBtnText}>
+                    {fetchingLocation ? "Locating..." : "Use My Current Location"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {savedAddresses.length > 0 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.savedAddrRow}
+                >
+                  {savedAddresses.map((addr) => {
+                    const active = selectedSavedAddressId === addr.id;
+                    return (
+                      <TouchableOpacity
+                        key={addr.id}
+                        style={[
+                          styles.savedAddrChip,
+                          active && styles.savedAddrChipActive,
+                        ]}
+                        onPress={() => handleSelectSavedAddress(addr)}
+                      >
+                        <Text
+                          style={[
+                            styles.savedAddrChipText,
+                            active && styles.savedAddrChipTextActive,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {addr.label}: {addr.addressLine}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              ) : null}
+
               <TextInput
                 style={[styles.input, styles.textArea]}
                 placeholder="e.g. House 14, Near Bus Stand, Main Road"
                 placeholderTextColor="#9ca3af"
                 multiline
                 value={customerAddress}
-                onChangeText={setCustomerAddress}
+                onChangeText={(text) => {
+                  setCustomerAddress(text);
+                  setSelectedSavedAddressId(null);
+                }}
               />
+
+              {locationHint ? (
+                <Text style={styles.locationHintText}>{locationHint}</Text>
+              ) : null}
+
+              {token ? (
+                <TouchableOpacity
+                  style={styles.saveToggleRow}
+                  onPress={() => setSaveAddressForFuture((prev) => !prev)}
+                >
+                  <View
+                    style={[
+                      styles.checkboxBox,
+                      saveAddressForFuture && styles.checkboxBoxChecked,
+                    ]}
+                  >
+                    {saveAddressForFuture ? (
+                      <Text style={styles.checkboxTick}>✓</Text>
+                    ) : null}
+                  </View>
+                  <Text style={styles.saveToggleText}>
+                    Save this address to my saved addresses
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
 
               {loadingFields ? (
                 <ActivityIndicator
@@ -1307,6 +1523,89 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#111827",
     marginBottom: 6,
+  },
+  addressHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 6,
+  },
+  gpsBtn: {
+    backgroundColor: "#eef2ff",
+    borderWidth: 1,
+    borderColor: "#c7d2fe",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  gpsBtnText: {
+    color: "#4338ca",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  savedAddrRow: {
+    marginBottom: 8,
+  },
+  savedAddrChip: {
+    backgroundColor: "#f9fafb",
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginRight: 8,
+    maxWidth: 240,
+  },
+  savedAddrChipActive: {
+    backgroundColor: "#eef2ff",
+    borderColor: "#4f46e5",
+  },
+  savedAddrChipText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#374151",
+  },
+  savedAddrChipTextActive: {
+    color: "#4f46e5",
+    fontWeight: "700",
+  },
+  locationHintText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#4338ca",
+    marginTop: -6,
+    marginBottom: 10,
+  },
+  saveToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 12,
+  },
+  checkboxBox: {
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: "#9ca3af",
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+  },
+  checkboxBoxChecked: {
+    backgroundColor: "#4f46e5",
+    borderColor: "#4f46e5",
+  },
+  checkboxTick: {
+    color: "#ffffff",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  saveToggleText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#374151",
   },
   input: {
     borderWidth: 1,

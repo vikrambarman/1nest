@@ -16,10 +16,11 @@ type JobRow = {
   request?: {
     id?: string;
     reference?: string;
+    status?: string;
     customerName?: string | null;
     customerPhone?: string | null;
     customerAddress?: string | null;
-    service?: { name?: string | null } | null;
+    service?: { name?: string | null; tier?: string | null } | null;
   } | null;
   worker?: {
     id?: string;
@@ -33,6 +34,15 @@ type WorkerOption = {
   name: string | null;
   phone: string;
   status?: string;
+};
+
+type RequestOption = {
+  id: string;
+  reference: string;
+  status: string;
+  customerName: string;
+  customerPhone: string;
+  service?: { name?: string | null; tier?: string | null } | null;
 };
 
 const JOB_STATUSES = [
@@ -66,12 +76,23 @@ function getJobBadgeClass(status?: string) {
 export default function AdminJobsPage() {
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [workers, setWorkers] = useState<WorkerOption[]>([]);
+  const [requests, setRequests] = useState<RequestOption[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [workerFilter, setWorkerFilter] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [assigningJobId, setAssigningJobId] = useState<string | null>(null);
   const [selectedWorkers, setSelectedWorkers] = useState<Record<string, string>>(
     {}
   );
+
+  // Create Job state
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newRequestId, setNewRequestId] = useState("");
+  const [newWorkerId, setNewWorkerId] = useState("");
+  const [newScheduledAt, setNewScheduledAt] = useState("");
+  const [newNotes, setNewNotes] = useState("");
+  const [creatingJob, setCreatingJob] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -80,20 +101,27 @@ export default function AdminJobsPage() {
     setLoading(true);
     setError("");
     try {
-      const [jobsData, workersData] = await Promise.all([
+      const [jobsData, workersData, requestsData] = await Promise.all([
         adminOpsRequest<JobRow[]>("/api/v1/admin/jobs"),
         adminOpsRequest<WorkerOption[]>("/api/v1/admin/workers").catch(
           () => []
         ),
+        adminOpsRequest<RequestOption[]>("/api/v1/admin/requests").catch(
+          () => []
+        ),
       ]);
 
-      const list = Array.isArray(jobsData) ? jobsData : [];
-      setJobs(list);
-      setWorkers(Array.isArray(workersData) ? workersData : []);
+      const jobList = Array.isArray(jobsData) ? jobsData : [];
+      const workerList = Array.isArray(workersData) ? workersData : [];
+      const reqList = Array.isArray(requestsData) ? requestsData : [];
+
+      setJobs(jobList);
+      setWorkers(workerList);
+      setRequests(reqList);
 
       setSelectedWorkers((prev) => {
         const next = { ...prev };
-        for (const j of list) {
+        for (const j of jobList) {
           if (j.worker?.id && !next[j.id]) {
             next[j.id] = j.worker.id;
           }
@@ -110,6 +138,23 @@ export default function AdminJobsPage() {
   useEffect(() => {
     loadJobsAndWorkers();
   }, [loadJobsAndWorkers]);
+
+  const availableRequestsForJob = useMemo(() => {
+    const activeJobRequestIds = new Set(
+      jobs
+        .filter((j) => (j.status ?? "").toUpperCase() !== "CANCELLED")
+        .map((j) => j.request?.id)
+        .filter(Boolean)
+    );
+
+    return requests.filter((r) => {
+      const st = (r.status ?? "").toUpperCase();
+      if (st === "CANCELLED" || st === "CLOSED" || st === "COMPLETED") {
+        return false;
+      }
+      return !activeJobRequestIds.has(r.id);
+    });
+  }, [jobs, requests]);
 
   const stats = useMemo(() => {
     let unassigned = 0;
@@ -140,6 +185,12 @@ export default function AdminJobsPage() {
       ) {
         return false;
       }
+      if (workerFilter !== "ALL") {
+        if (workerFilter === "UNASSIGNED" && j.worker?.id) return false;
+        if (workerFilter !== "UNASSIGNED" && j.worker?.id !== workerFilter) {
+          return false;
+        }
+      }
       if (!q) return true;
 
       const jobCode = (j.jobNumber || j.id).toLowerCase();
@@ -160,7 +211,7 @@ export default function AdminJobsPage() {
         workerPhone.includes(q)
       );
     });
-  }, [jobs, statusFilter, search]);
+  }, [jobs, statusFilter, workerFilter, search]);
 
   async function handleAssignWorker(jobId: string) {
     const workerId = selectedWorkers[jobId];
@@ -188,6 +239,46 @@ export default function AdminJobsPage() {
     }
   }
 
+  async function handleCreateJob(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newRequestId) {
+      setError("Please select a service request to create a job.");
+      return;
+    }
+
+    setCreatingJob(true);
+    setError("");
+    setMessage("");
+    try {
+      await adminOpsRequest("/api/v1/admin/jobs", {
+        method: "POST",
+        body: {
+          requestId: newRequestId,
+          workerId: newWorkerId || undefined,
+          scheduledAt: newScheduledAt
+            ? new Date(newScheduledAt).toISOString()
+            : undefined,
+          notes: newNotes.trim() || undefined,
+        },
+      });
+      setShowCreateModal(false);
+      setNewRequestId("");
+      setNewWorkerId("");
+      setNewScheduledAt("");
+      setNewNotes("");
+      setMessage(
+        newWorkerId
+          ? "Job created and assigned to worker."
+          : "Job created. Select a worker to assign."
+      );
+      await loadJobsAndWorkers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create job");
+    } finally {
+      setCreatingJob(false);
+    }
+  }
+
   return (
     <main className="p-6 space-y-6">
       {/* Header */}
@@ -195,7 +286,7 @@ export default function AdminJobsPage() {
         <div>
           <h1 className="text-2xl font-semibold">Jobs</h1>
           <p className="mt-1 text-sm text-gray-600">
-            Track service jobs, assign field workers, and inspect job progress.
+            Create service jobs, assign or reassign field workers, and track job progress.
           </p>
         </div>
 
@@ -208,6 +299,20 @@ export default function AdminJobsPage() {
             {JOB_STATUSES.map((st) => (
               <option key={st} value={st}>
                 {st === "ALL" ? "All Statuses" : st}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={workerFilter}
+            onChange={(e) => setWorkerFilter(e.target.value)}
+            className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm"
+          >
+            <option value="ALL">All Workers</option>
+            <option value="UNASSIGNED">Unassigned Only</option>
+            {workers.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name ? `${w.name} (${w.phone})` : w.phone}
               </option>
             ))}
           </select>
@@ -227,8 +332,126 @@ export default function AdminJobsPage() {
           >
             Refresh
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setError("");
+              setMessage("");
+              setShowCreateModal((prev) => !prev);
+            }}
+            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          >
+            {showCreateModal ? "Close Create Form" : "+ Create Job"}
+          </button>
         </div>
       </div>
+
+      {/* Create Job Panel */}
+      {showCreateModal ? (
+        <form
+          onSubmit={handleCreateJob}
+          className="rounded-2xl border border-indigo-200 bg-indigo-50/30 p-5 space-y-4"
+        >
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-gray-900">
+                Create Job & Assign Worker
+              </h2>
+              <p className="text-xs text-gray-600">
+                Select a paid or active request and optionally assign a worker right away.
+              </p>
+            </div>
+            <Link
+              href="/workers"
+              className="text-xs font-medium text-indigo-600 hover:underline"
+            >
+              Manage Workers →
+            </Link>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-gray-700">
+                Service Request *
+              </label>
+              <select
+                value={newRequestId}
+                onChange={(e) => setNewRequestId(e.target.value)}
+                required
+                className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">Select request</option>
+                {availableRequestsForJob.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.reference} · {r.service?.name ?? "Service"} ({r.status})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-gray-700">
+                Worker (Optional)
+              </label>
+              <select
+                value={newWorkerId}
+                onChange={(e) => setNewWorkerId(e.target.value)}
+                className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">Assign later (Unassigned)</option>
+                {workers.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name ? `${w.name} (${w.phone})` : w.phone}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-gray-700">
+                Scheduled Time (Optional)
+              </label>
+              <input
+                type="datetime-local"
+                value={newScheduledAt}
+                onChange={(e) => setNewScheduledAt(e.target.value)}
+                className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-gray-700">
+                Notes (Optional)
+              </label>
+              <input
+                type="text"
+                value={newNotes}
+                onChange={(e) => setNewNotes(e.target.value)}
+                placeholder="Instructions for worker..."
+                className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="submit"
+              disabled={creatingJob}
+              className="rounded-xl bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+            >
+              {creatingJob ? "Creating..." : "Create Job"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(false)}
+              className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : null}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
@@ -255,6 +478,18 @@ export default function AdminJobsPage() {
           </p>
         </div>
       </div>
+
+      {workers.length === 0 && !loading ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 flex items-center justify-between gap-4">
+          <span>No workers found. Create a worker first to assign jobs.</span>
+          <Link
+            href="/workers"
+            className="rounded-lg bg-amber-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-800"
+          >
+            Go to Workers
+          </Link>
+        </div>
+      ) : null}
 
       {message ? (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
@@ -299,6 +534,9 @@ export default function AdminJobsPage() {
                 const workerLabel = j.worker
                   ? j.worker.name?.trim() || j.worker.phone
                   : "Unassigned";
+                const isFinalized =
+                  (j.status ?? "").toUpperCase() === "COMPLETED" ||
+                  (j.status ?? "").toUpperCase() === "CANCELLED";
 
                 return (
                   <tr key={j.id} className="border-t border-gray-200">
@@ -360,13 +598,14 @@ export default function AdminJobsPage() {
                       <div className="flex items-center gap-2">
                         <select
                           value={selectedWorkers[j.id] ?? ""}
+                          disabled={isFinalized || workers.length === 0}
                           onChange={(e) =>
                             setSelectedWorkers((prev) => ({
                               ...prev,
                               [j.id]: e.target.value,
                             }))
                           }
-                          className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs"
+                          className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs disabled:opacity-50"
                         >
                           <option value="">Select worker</option>
                           {workers.map((w) => (
@@ -378,11 +617,19 @@ export default function AdminJobsPage() {
 
                         <button
                           type="button"
-                          disabled={assigningJobId === j.id}
+                          disabled={
+                            assigningJobId === j.id ||
+                            isFinalized ||
+                            workers.length === 0
+                          }
                           onClick={() => handleAssignWorker(j.id)}
                           className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-800 disabled:opacity-50"
                         >
-                          {assigningJobId === j.id ? "..." : "Assign"}
+                          {assigningJobId === j.id
+                            ? "..."
+                            : j.worker?.id
+                            ? "Reassign"
+                            : "Assign"}
                         </button>
                       </div>
                     </td>

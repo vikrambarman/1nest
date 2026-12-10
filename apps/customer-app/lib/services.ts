@@ -51,12 +51,36 @@ export type ServiceCatalogItem = {
   fields?: ServiceDynamicField[] | null;
 };
 
+export type SavedAddressItem = {
+  id: string;
+  label: string;
+  addressLine: string;
+  landmark?: string | null;
+  city: string;
+  pincode?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  isDefault: boolean;
+};
+
+export type ReverseGeocodeResponse = {
+  formattedAddress: string;
+  city: string | null;
+  pincode: string | null;
+  landmark: string | null;
+  lat: number;
+  lng: number;
+};
+
 export type CreateServiceRequestInput = {
   serviceId: string;
   serviceSlug?: string | null;
   customerName: string;
   customerPhone: string;
   customerAddress?: string;
+  customerLat?: number | null;
+  customerLng?: number | null;
+  savedAddressId?: string | null;
   notes?: string;
   formData?: Record<string, unknown>;
 };
@@ -141,6 +165,68 @@ export async function fetchServiceBySlug(
   return extractServiceDetail(res);
 }
 
+export async function reverseGeocodeLocation(
+  lat: number,
+  lng: number,
+  token?: string | null
+): Promise<ReverseGeocodeResponse> {
+  const res = await apiRequest<unknown>(
+    `/api/v1/geo/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`,
+    { token: token ?? undefined }
+  );
+  const obj =
+    res && typeof res === "object" && "data" in res && (res as { data?: unknown }).data
+      ? ((res as { data: ReverseGeocodeResponse }).data)
+      : (res as ReverseGeocodeResponse);
+  return obj;
+}
+
+export async function fetchSavedAddresses(
+  token: string
+): Promise<SavedAddressItem[]> {
+  const res = await apiRequest<unknown>("/api/v1/customer/addresses", {
+    token,
+  });
+  return extractList<SavedAddressItem>(res, ["addresses", "items"]);
+}
+
+export async function createSavedAddress(
+  token: string,
+  payload: {
+    label: string;
+    addressLine: string;
+    landmark?: string;
+    city?: string;
+    pincode?: string;
+    lat?: number | null;
+    lng?: number | null;
+    isDefault?: boolean;
+  }
+): Promise<SavedAddressItem> {
+  const res = await apiRequest<unknown>("/api/v1/customer/addresses", {
+    method: "POST",
+    token,
+    body: payload,
+  });
+  if (res && typeof res === "object" && "data" in res && (res as { data?: unknown }).data) {
+    return (res as { data: SavedAddressItem }).data;
+  }
+  return res as SavedAddressItem;
+}
+
+export async function deleteSavedAddress(
+  token: string,
+  addressId: string
+): Promise<void> {
+  await apiRequest<unknown>(
+    `/api/v1/customer/addresses/${encodeURIComponent(addressId)}`,
+    {
+      method: "DELETE",
+      token,
+    }
+  );
+}
+
 export async function createServiceBookingRequest(
   input: CreateServiceRequestInput,
   token?: string | null
@@ -157,14 +243,15 @@ export async function createServiceBookingRequest(
         name: input.customerName.trim(),
         phone: input.customerPhone.trim(),
         address: input.customerAddress?.trim() || "",
+        lat: input.customerLat ?? null,
+        lng: input.customerLng ?? null,
+        savedAddressId: input.savedAddressId || undefined,
       },
       notes: input.notes?.trim() || "",
       formData: input.formData ?? {},
     },
   });
 }
-
-
 
 export type CategoryVisualMeta = {
   icon: string;

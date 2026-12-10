@@ -23,6 +23,9 @@ export const createRequestSchema = z.object({
       .max(500)
       .optional()
       .or(z.literal("")),
+    lat: z.coerce.number().min(-90).max(90).optional().nullable(),
+    lng: z.coerce.number().min(-180).max(180).optional().nullable(),
+    savedAddressId: z.string().trim().optional().or(z.literal("")),
     preferredAt: z.preprocess((value) => {
       if (!value || value === "") return undefined;
       return new Date(String(value));

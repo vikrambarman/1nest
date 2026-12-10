@@ -118,6 +118,104 @@ async function createGatewayOrderForPayment(input: {
   return payment;
 }
 
+export async function createRazorpayOrderForPayment(
+  userId: string,
+  body: unknown
+) {
+  const raw =
+    body && typeof body === "object"
+      ? (body as { paymentNumber?: unknown; paymentId?: unknown })
+      : {};
+
+  const paymentNumber =
+    typeof raw.paymentNumber === "string" ? raw.paymentNumber.trim() : "";
+  const paymentId =
+    typeof raw.paymentId === "string" ? raw.paymentId.trim() : "";
+
+  if (!paymentNumber && !paymentId) {
+    throw new AppError("PAYMENT_REFERENCE_REQUIRED", 400);
+  }
+
+  const payment = await prisma.payment.findFirst({
+    where: {
+      ...(paymentNumber ? { paymentNumber } : { id: paymentId }),
+      userId,
+    },
+  });
+
+  if (!payment) {
+    throw new AppError("PAYMENT_NOT_FOUND", 404);
+  }
+
+  if (payment.status === PaymentStatus.SUCCESS) {
+    throw new AppError("PAYMENT_ALREADY_COMPLETED", 400, {
+      paymentId: payment.id,
+    });
+  }
+
+  if (
+    payment.status !== PaymentStatus.PENDING &&
+    payment.status !== PaymentStatus.INITIATED &&
+    payment.status !== PaymentStatus.FAILED
+  ) {
+    throw new AppError("PAYMENT_NOT_PAYABLE", 400);
+  }
+
+  if (payment.gatewayOrderId) {
+    return {
+      id: payment.id,
+      paymentNumber: payment.paymentNumber,
+      gatewayOrderId: payment.gatewayOrderId,
+      orderId: payment.gatewayOrderId,
+      amount: payment.amount.toString(),
+      currency: payment.currency,
+      status: payment.status,
+    };
+  }
+
+  const amountPaise = toPaise(Number(payment.amount));
+  if (!Number.isFinite(amountPaise) || amountPaise <= 0) {
+    throw new AppError("INVALID_PAYMENT_AMOUNT", 400);
+  }
+
+  const gateway = getPaymentGateway();
+
+  const gatewayOrder = await gateway.createOrder({
+    amountPaise,
+    currency: payment.currency || "INR",
+    receipt: payment.paymentNumber,
+    notes: {
+      userId,
+      paymentId: payment.id,
+      paymentNumber: payment.paymentNumber,
+      purpose: payment.purpose ?? "",
+      requestId: payment.requestId ?? "",
+      estimateId: payment.estimateId ?? "",
+    },
+  });
+
+  const updated = await prisma.payment.update({
+    where: { id: payment.id },
+    data: {
+      method: PaymentMethod.GATEWAY,
+      gatewayProvider: "razorpay",
+      gatewayOrderId: gatewayOrder.orderId,
+      status: PaymentStatus.INITIATED,
+      failedReason: null,
+    },
+  });
+
+  return {
+    id: updated.id,
+    paymentNumber: updated.paymentNumber,
+    gatewayOrderId: updated.gatewayOrderId,
+    orderId: updated.gatewayOrderId,
+    amount: updated.amount.toString(),
+    currency: updated.currency,
+    status: updated.status,
+  };
+}
+
 export async function createCustomerGatewayPayment(
   userId: string,
   body: unknown
@@ -346,6 +444,27 @@ async function applyPaymentSideEffects(paymentId: string) {
         },
       }),
     ]);
+    return;
+  }
+
+  if (
+    payment.purpose === PaymentPurpose.BOOKING &&
+    payment.request.status === RequestStatus.PAYMENT_PENDING
+  ) {
+    await prisma.$transaction([
+      prisma.serviceRequest.update({
+        where: { id: payment.requestId },
+        data: { status: RequestStatus.WORK_IN_PROGRESS },
+      }),
+      prisma.requestStatusHistory.create({
+        data: {
+          requestId: payment.requestId,
+          fromStatus: RequestStatus.PAYMENT_PENDING,
+          toStatus: RequestStatus.WORK_IN_PROGRESS,
+          note: `Fixed booking payment confirmed (${payment.paymentNumber}) — ready for worker assignment`,
+        },
+      }),
+    ]);
   }
 }
 
@@ -370,7 +489,10 @@ export async function verifyRazorpayPayment(
     return payment;
   }
 
-  if (payment.status !== PaymentStatus.INITIATED) {
+  if (
+    payment.status !== PaymentStatus.INITIATED &&
+    payment.status !== PaymentStatus.PENDING
+  ) {
     throw new AppError("PAYMENT_NOT_VERIFIABLE", 400);
   }
 
@@ -656,7 +778,6 @@ export async function refundPayment(paymentId: string, body: unknown) {
   return refundRecord;
 }
 
-
 export async function createWorkerCollectionPayment(input: {
   workerId: string;
   jobId: string;
@@ -711,6 +832,9 @@ export async function markPaymentPaid(id: string) {
     where: { id },
     select: {
       id: true,
+      paymentNumber: true,
+      purpose: true,
+      requestId: true,
       status: true,
       paidAt: true,
     },
@@ -730,7 +854,7 @@ export async function markPaymentPaid(id: string) {
     throw err;
   }
 
-  return prisma.payment.update({
+  const updated = await prisma.payment.update({
     where: { id },
     data: {
       status: "SUCCESS",
@@ -748,6 +872,38 @@ export async function markPaymentPaid(id: string) {
       updatedAt: true,
     },
   });
+
+  if (existing.requestId) {
+    const req = await prisma.serviceRequest.findUnique({
+      where: { id: existing.requestId },
+      select: { id: true, status: true },
+    });
+
+    const shouldAdvance =
+      req &&
+      ((existing.purpose === "BOOKING" && req.status === "PAYMENT_PENDING") ||
+        (existing.purpose === "ESTIMATE" &&
+          req.status === "ESTIMATE_APPROVED"));
+
+    if (req && shouldAdvance) {
+      await prisma.$transaction([
+        prisma.serviceRequest.update({
+          where: { id: req.id },
+          data: { status: "WORK_IN_PROGRESS" },
+        }),
+        prisma.requestStatusHistory.create({
+          data: {
+            requestId: req.id,
+            fromStatus: req.status,
+            toStatus: "WORK_IN_PROGRESS",
+            note: `Payment confirmed (${existing.paymentNumber}) — ready for work/assignment`,
+          },
+        }),
+      ]);
+    }
+  }
+
+  return updated;
 }
 
 export async function cancelPayment(id: string) {

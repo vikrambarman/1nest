@@ -2,8 +2,17 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { serverApiFetch } from "@/lib/server-api";
+import { RequestLiveTrackingCard } from "@/components/RequestLiveTrackingCard";
 
 export const dynamic = "force-dynamic";
+
+type RequestPaymentSummary = {
+  id: string;
+  paymentNumber: string;
+  purpose?: string | null;
+  status?: string | null;
+  amount: string | number;
+};
 
 type CustomerRequestDetail = {
   id: string;
@@ -18,7 +27,11 @@ type CustomerRequestDetail = {
   service: {
     name: string;
     slug: string;
+    tier?: string | null;
+    basePrice?: string | number | null;
+    visitFee?: string | number | null;
   };
+  payments?: RequestPaymentSummary[];
   history: {
     id: string;
     fromStatus: string | null;
@@ -64,6 +77,24 @@ export default async function CustomerRequestDetailPage({
     );
   }
 
+  const pendingBookingPayment = (request.payments ?? []).find((p) => {
+    const st = String(p.status ?? "").toUpperCase();
+    return st === "PENDING" || st === "INITIATED";
+  });
+
+  const payableAmount =
+    pendingBookingPayment?.amount ??
+    request.service.basePrice ??
+    request.service.visitFee ??
+    null;
+
+  const showPayAction =
+    request.status === "PAYMENT_PENDING" || Boolean(pendingBookingPayment);
+
+  const payHref = pendingBookingPayment?.paymentNumber
+    ? `/pay/${encodeURIComponent(pendingBookingPayment.paymentNumber)}`
+    : "/dashboard/payments";
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-10">
       <Link
@@ -106,6 +137,41 @@ export default async function CustomerRequestDetailPage({
               </p>
             ) : null}
           </div>
+
+          {showPayAction ? (
+            <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+                Payment Pending
+              </p>
+              <h2 className="mt-1 text-base font-bold text-amber-950">
+                Complete Booking Payment to Start Service
+              </h2>
+              <p className="mt-1 text-sm text-amber-900">
+                {payableAmount !== null && payableAmount !== undefined
+                  ? `Amount due: ₹${Number(payableAmount).toFixed(2)}`
+                  : "Complete payment to confirm your booking."}
+                {pendingBookingPayment?.paymentNumber
+                  ? ` · Ref: ${pendingBookingPayment.paymentNumber}`
+                  : ""}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <Link
+                  href={payHref}
+                  className="inline-flex rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700"
+                >
+                  Pay Now →
+                </Link>
+                <Link
+                  href="/dashboard/payments"
+                  className="inline-flex rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm font-semibold text-amber-900 hover:bg-amber-100/60"
+                >
+                  My Payments
+                </Link>
+              </div>
+            </div>
+          ) : null}
+
+          <RequestLiveTrackingCard requestId={request.id} />
 
           {request.formData && Object.keys(request.formData).length > 0 ? (
             <div className="mt-6">

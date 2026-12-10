@@ -1,9 +1,26 @@
-import * as ImagePicker from "expo-image-picker";
-
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://10.0.2.2:4000";
 
 export type PhotoSource = "camera" | "gallery";
 export type JobPhotoType = "BEFORE" | "DURING" | "AFTER" | "PROOF";
+
+type ImagePickerModule = typeof import("expo-image-picker");
+
+function getImagePickerModule(): ImagePickerModule | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require("expo-image-picker") as ImagePickerModule;
+    if (
+      !mod ||
+      typeof mod.launchCameraAsync !== "function" ||
+      typeof mod.launchImageLibraryAsync !== "function"
+    ) {
+      return null;
+    }
+    return mod;
+  } catch {
+    return null;
+  }
+}
 
 export async function pickAndUploadJobPhoto(input: {
   token: string;
@@ -11,7 +28,16 @@ export async function pickAndUploadJobPhoto(input: {
   type: JobPhotoType;
   source?: PhotoSource;
 }) {
+  const ImagePicker = getImagePickerModule();
+  if (!ImagePicker) {
+    throw new Error(
+      "Camera and gallery picker require a development Android build (npx expo run:android) and are not supported in Expo Go."
+    );
+  }
+
   const source = input.source ?? "camera";
+  const mediaTypes =
+    ImagePicker.MediaTypeOptions?.Images ?? (["images"] as const);
 
   const result =
     source === "gallery"
@@ -22,7 +48,7 @@ export async function pickAndUploadJobPhoto(input: {
             throw new Error("Gallery permission is required");
           }
           return ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            mediaTypes,
             quality: 0.7,
           });
         })()
@@ -32,7 +58,7 @@ export async function pickAndUploadJobPhoto(input: {
             throw new Error("Camera permission is required");
           }
           return ImagePicker.launchCameraAsync({
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            mediaTypes,
             quality: 0.7,
           });
         })();
