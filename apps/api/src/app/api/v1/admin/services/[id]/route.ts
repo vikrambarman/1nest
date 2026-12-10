@@ -21,7 +21,6 @@ function parseOptionalDecimal(val: unknown): number | null {
   return Number.isFinite(num) && num >= 0 ? Number(num.toFixed(2)) : null;
 }
 
-
 export async function GET(request: Request, context: RouteContext) {
   try {
     if (!hasAdminAccess(request)) {
@@ -49,6 +48,10 @@ export async function GET(request: Request, context: RouteContext) {
         basePrice: true,
         gstEnabled: true,
         gstRate: true,
+        isTrending: true,
+        trendingPriority: true,
+        seasonTag: true,
+        trendingUntil: true,
         isActive: true,
         sortOrder: true,
         createdAt: true,
@@ -147,7 +150,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         : undefined;
     const collectionType =
       colRaw &&
-        Object.values(CollectionType).includes(colRaw as CollectionType)
+      Object.values(CollectionType).includes(colRaw as CollectionType)
         ? (colRaw as CollectionType)
         : undefined;
 
@@ -164,18 +167,18 @@ export async function PATCH(request: Request, context: RouteContext) {
           : {}),
         ...(body?.description !== undefined
           ? {
-            description: body.description ? String(body.description).trim() : null,
-          }
+              description: body.description ? String(body.description).trim() : null,
+            }
           : {}),
         ...(typeof body?.categoryId === "string" && body.categoryId.trim()
           ? { categoryId: body.categoryId.trim() }
           : {}),
         ...(body?.shortDescription !== undefined
           ? {
-            shortDescription: body.shortDescription
-              ? String(body.shortDescription).trim()
-              : null,
-          }
+              shortDescription: body.shortDescription
+                ? String(body.shortDescription).trim()
+                : null,
+            }
           : {}),
         ...(tier ? { tier } : {}),
         ...(executionType ? { executionType } : {}),
@@ -192,6 +195,20 @@ export async function PATCH(request: Request, context: RouteContext) {
         gstEnabled,
         ...(body?.gstRate !== undefined
           ? { gstRate: parseOptionalDecimal(body.gstRate) }
+          : {}),
+        ...(typeof body?.isTrending === "boolean"
+          ? { isTrending: body.isTrending }
+          : {}),
+        ...(body?.trendingPriority !== undefined &&
+        Number.isFinite(Number(body.trendingPriority))
+          ? { trendingPriority: Number(body.trendingPriority) }
+          : {}),
+        ...(body?.seasonTag !== undefined
+          ? {
+              seasonTag: body.seasonTag
+                ? String(body.seasonTag).trim().toUpperCase()
+                : null,
+            }
           : {}),
         ...(typeof body?.isActive === "boolean"
           ? { isActive: body.isActive }
@@ -212,6 +229,9 @@ export async function PATCH(request: Request, context: RouteContext) {
         basePrice: true,
         gstEnabled: true,
         gstRate: true,
+        isTrending: true,
+        trendingPriority: true,
+        seasonTag: true,
         isActive: true,
         sortOrder: true,
         updatedAt: true,

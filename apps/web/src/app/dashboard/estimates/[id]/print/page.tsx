@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { serverApiFetch } from "@/lib/server-api";
+import { PrintButton } from "@/components/print-button";
 
 export const dynamic = "force-dynamic";
 
@@ -38,12 +39,11 @@ type PageProps = {
 
 export default async function PrintEstimatePage({ params }: PageProps) {
   const user = await getCurrentUser();
+  const { id } = await params;
 
   if (!user) {
-    redirect("/login");
+    redirect(`/login?next=/dashboard/estimates/${id}/print`);
   }
-
-  const { id } = await params;
 
   const estimate = await serverApiFetch<PrintEstimate>(
     `/api/v1/customer/estimates/${id}`
@@ -64,7 +64,7 @@ export default async function PrintEstimatePage({ params }: PageProps) {
         </div>
       </div>
 
-      <div className="mt-8">
+      <div className="mt-8 space-y-1 text-sm">
         <p>Service: {estimate.request.service.name}</p>
         <p>Request: {estimate.request.reference}</p>
         <p>Customer: {user.name ?? user.phone}</p>
@@ -137,12 +137,7 @@ export default async function PrintEstimatePage({ params }: PageProps) {
       ) : null}
 
       <div className="mt-10 print:hidden">
-        <button
-          onClick={() => window.print()}
-          className="rounded-xl bg-indigo-600 px-5 py-3 text-white"
-        >
-          Print
-        </button>
+        <PrintButton />
       </div>
     </main>
   );

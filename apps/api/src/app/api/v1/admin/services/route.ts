@@ -38,6 +38,8 @@ export async function GET(request: Request) {
     const search = url.searchParams.get("search")?.trim() ?? "";
     const tierParam = url.searchParams.get("tier")?.trim().toUpperCase() ?? "";
     const categoryId = url.searchParams.get("categoryId")?.trim() ?? "";
+    const seasonParam = url.searchParams.get("season")?.trim().toUpperCase() ?? "";
+    const trendingOnly = url.searchParams.get("trending")?.trim() === "true";
 
     const validTier = Object.values(ServiceTier).includes(
       tierParam as ServiceTier
@@ -49,12 +51,15 @@ export async function GET(request: Request) {
       where: {
         ...(validTier ? { tier: validTier } : {}),
         ...(categoryId && categoryId !== "ALL" ? { categoryId } : {}),
+        ...(seasonParam && seasonParam !== "ALL" ? { seasonTag: seasonParam } : {}),
+        ...(trendingOnly ? { isTrending: true } : {}),
         ...(search
           ? {
               OR: [
                 { name: { contains: search, mode: "insensitive" } },
                 { slug: { contains: search, mode: "insensitive" } },
                 { shortDescription: { contains: search, mode: "insensitive" } },
+                { seasonTag: { contains: search, mode: "insensitive" } },
                 {
                   category: {
                     name: { contains: search, mode: "insensitive" },
@@ -64,7 +69,12 @@ export async function GET(request: Request) {
             }
           : {}),
       },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      orderBy: [
+        { isTrending: "desc" },
+        { trendingPriority: "desc" },
+        { sortOrder: "asc" },
+        { name: "asc" },
+      ],
       select: {
         id: true,
         slug: true,
@@ -80,6 +90,10 @@ export async function GET(request: Request) {
         basePrice: true,
         gstEnabled: true,
         gstRate: true,
+        isTrending: true,
+        trendingPriority: true,
+        seasonTag: true,
+        trendingUntil: true,
         isActive: true,
         sortOrder: true,
         createdAt: true,
@@ -203,6 +217,15 @@ export async function POST(request: Request) {
       ? parseOptionalDecimal(body?.gstRate ?? 18) ?? 18
       : parseOptionalDecimal(body?.gstRate);
 
+    const isTrending = Boolean(body?.isTrending);
+    const trendingPriority = Number.isFinite(Number(body?.trendingPriority))
+      ? Number(body.trendingPriority)
+      : 0;
+    const seasonTag =
+      typeof body?.seasonTag === "string" && body.seasonTag.trim()
+        ? body.seasonTag.trim().toUpperCase()
+        : null;
+
     const created = await prisma.service.create({
       data: {
         categoryId,
@@ -224,6 +247,9 @@ export async function POST(request: Request) {
         basePrice: parseOptionalDecimal(body?.basePrice),
         gstEnabled,
         gstRate,
+        isTrending,
+        trendingPriority,
+        seasonTag,
         isActive: typeof body?.isActive === "boolean" ? body.isActive : true,
         sortOrder: Number.isFinite(Number(body?.sortOrder))
           ? Number(body.sortOrder)
@@ -241,6 +267,9 @@ export async function POST(request: Request) {
         basePrice: true,
         gstEnabled: true,
         gstRate: true,
+        isTrending: true,
+        trendingPriority: true,
+        seasonTag: true,
         isActive: true,
         sortOrder: true,
         createdAt: true,

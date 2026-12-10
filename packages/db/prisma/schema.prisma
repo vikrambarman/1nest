@@ -249,8 +249,13 @@ model Service {
   collectionType   CollectionType @default(COMPANY_COLLECTS)
   visitFee         Decimal?       @db.Decimal(10, 2)
   cancellationFee  Decimal?       @db.Decimal(10, 2)
+  basePrice        Decimal?       @db.Decimal(12, 2)
   gstEnabled       Boolean        @default(false)
   gstRate          Decimal?       @db.Decimal(5, 2)
+  isTrending       Boolean        @default(false)
+  trendingPriority Int            @default(0)
+  seasonTag        String?
+  trendingUntil    DateTime?
   isActive         Boolean        @default(true)
   sortOrder        Int            @default(0)
   createdAt        DateTime       @default(now())
@@ -260,10 +265,10 @@ model Service {
   fields   ServiceField[]
   requests ServiceRequest[]
 
-  basePrice Decimal? @db.Decimal(12, 2)
-
   @@index([categoryId])
   @@index([isActive])
+  @@index([isTrending, trendingPriority, sortOrder])
+  @@index([seasonTag])
   @@map("services")
 }
 
