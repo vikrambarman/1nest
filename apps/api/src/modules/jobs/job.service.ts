@@ -6,6 +6,10 @@ import {
   updateJobStatusSchema,
 } from "@/modules/jobs/job.schema";
 import { getMapProvider } from "@/modules/geo/map-provider";
+import {
+  notifyJobAssigned,
+  notifyJobStatusChanged,
+} from "@/modules/notifications/notification.service";
 import { JobStatus, RequestStatus, UserRole } from "@1nest/db";
 
 const allowedWorkerTransitions: Record<JobStatus, JobStatus[]> = {
@@ -126,6 +130,16 @@ export async function createJob(body: unknown) {
     return created;
   });
 
+  if (worker) {
+    void notifyJobAssigned({
+      workerId: worker.id,
+      workerEmail: worker.email,
+      workerPhone: worker.phone,
+      jobNumber: job.jobNumber,
+      reference: request.reference,
+    });
+  }
+
   return job;
 }
 
@@ -203,6 +217,9 @@ export async function assignJob(id: string, body: unknown) {
 
   const job = await prisma.job.findUnique({
     where: { id },
+    include: {
+      request: { select: { reference: true } },
+    },
   });
 
   if (!job) {
@@ -246,6 +263,14 @@ export async function assignJob(id: string, body: unknown) {
     });
 
     return updatedJob;
+  });
+
+  void notifyJobAssigned({
+    workerId: worker.id,
+    workerEmail: worker.email,
+    workerPhone: worker.phone,
+    jobNumber: updated.jobNumber,
+    reference: job.request.reference,
   });
 
   return updated;
@@ -419,6 +444,16 @@ export async function updateAdminJob(id: string, body: unknown) {
     return updatedJob;
   });
 
+  if (statusChanged && existingJob.request) {
+    void notifyJobStatusChanged({
+      userId: existingJob.request.userId,
+      customerEmail: existingJob.request.customerEmail,
+      jobNumber: updated.jobNumber,
+      reference: existingJob.request.reference,
+      status: nextStatus,
+    });
+  }
+
   return updated;
 }
 
@@ -517,6 +552,16 @@ export async function updateWorkerJobStatus(
 
     return updatedJob;
   });
+
+  if (job.status !== nextJobStatus) {
+    void notifyJobStatusChanged({
+      userId: job.request.userId,
+      customerEmail: job.request.customerEmail,
+      jobNumber: updated.jobNumber,
+      reference: job.request.reference,
+      status: nextJobStatus,
+    });
+  }
 
   return updated;
 }

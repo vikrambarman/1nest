@@ -146,6 +146,30 @@ enum SettlementStatus {
   APPROVED
 }
 
+enum OtpChannel {
+  EMAIL
+  WHATSAPP
+  SMS
+  CONSOLE
+}
+
+enum OtpPurpose {
+  CUSTOMER_LOGIN
+  ADMIN_LOGIN
+  FORGOT_PASSWORD
+}
+
+enum NotificationType {
+  ADMIN_LOGIN
+  NEW_REQUEST
+  ESTIMATE_APPROVED
+  PAYMENT_SUCCESS
+  JOB_ASSIGNED
+  JOB_STATUS_CHANGED
+  PASSWORD_CHANGED
+}
+
+
 model User {
   id        String     @id @default(cuid())
   phone     String     @unique
@@ -155,6 +179,7 @@ model User {
   status    UserStatus @default(ACTIVE)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
+  passwordHash  String?
 
   requests ServiceRequest[]
   sessions UserSession[]
@@ -165,22 +190,29 @@ model User {
   settlements DailySettlement[]
   savedAddresses    SavedAddress[]
   jobLocationLogs   JobLocationUpdate[]
+  notifications Notification[]
+
 
   @@map("users")
 }
 
 model OtpCode {
-  id         String    @id @default(cuid())
-  phone      String
+  id         String     @id @default(cuid())
+  phone      String?
+  email      String?
+  channel    OtpChannel @default(CONSOLE)
+  purpose    OtpPurpose @default(CUSTOMER_LOGIN)
   codeHash   String
   expiresAt  DateTime
   consumedAt DateTime?
-  attempts   Int       @default(0)
-  createdAt  DateTime  @default(now())
+  attempts   Int        @default(0)
+  createdAt  DateTime   @default(now())
 
-  @@index([phone, createdAt])
+  @@index([phone, purpose, createdAt])
+  @@index([email, purpose, createdAt])
   @@map("otp_codes")
 }
+
 
 
 model UserSession {
@@ -601,4 +633,25 @@ model JobLocationUpdate {
   @@index([jobId, createdAt])
   @@index([workerId])
   @@map("job_location_updates")
+}
+
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String?
+  role      UserRole?
+  type      NotificationType
+  title     String
+  message   String
+  metadata  Json?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([role, isRead])
+  @@index([createdAt])
+  @@map("notifications")
 }

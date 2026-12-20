@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { AppError } from "@/lib/errors";
 import { createRequestSchema } from "@/modules/requests/request.schema";
 import { buildFormDataSchema } from "@/modules/requests/dynamic-form";
+import { notifyNewRequest } from "@/modules/notifications/notification.service";
 import {
   PaymentMethod,
   PaymentPurpose,
@@ -165,6 +166,13 @@ export async function createServiceRequest(
     }
 
     return created;
+  });
+
+  void notifyNewRequest({
+    reference: request.reference,
+    customerName,
+    serviceName: service.name,
+    requestId: request.id,
   });
 
   return {

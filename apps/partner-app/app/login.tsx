@@ -15,17 +15,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth";
 
 const COOLDOWN_SECONDS = 30;
+type OtpChannel = "WHATSAPP" | "EMAIL";
 
 export default function PartnerLoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { sendOtp, verifyOtp } = useAuth();
 
+  const [channel, setChannel] = useState<OtpChannel>("WHATSAPP");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [otpSent, setOtpSent] = useState(false);
-  const [devCodeHint, setDevCodeHint] = useState<string | null>(null);
   const [sendingOtp, setSendingOtp] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [cooldownSec, setCooldownSec] = useState(0);
@@ -69,19 +71,29 @@ export default function PartnerLoginScreen() {
       return;
     }
 
+    if (channel === "EMAIL" && !email.trim().includes("@")) {
+      Alert.alert("Invalid Email", "Please enter a valid partner email address.");
+      return;
+    }
+
     if (cooldownSec > 0 || sendingOtp) return;
 
     setSendingOtp(true);
-    setDevCodeHint(null);
 
     try {
-      const res = await sendOtp(cleanPhone);
+      await (sendOtp as (
+        p: string,
+        opts?: { channel?: OtpChannel; email?: string }
+      ) => Promise<unknown>)(cleanPhone, {
+        channel,
+        email: channel === "EMAIL" ? email.trim() : undefined,
+      });
       setOtpSent(true);
       setCooldownSec(COOLDOWN_SECONDS);
-      if (res?.devCode) {
-        setDevCodeHint(res.devCode);
-      }
-      Alert.alert("OTP Sent", "Enter the verification code sent to your phone.");
+      Alert.alert(
+        "OTP Sent",
+        `Enter the verification code sent via ${channel === "WHATSAPP" ? "WhatsApp" : "Email"}.`
+      );
     } catch (error) {
       const msg =
         error instanceof Error ? error.message : "Unable to send OTP";
@@ -149,6 +161,30 @@ export default function PartnerLoginScreen() {
       </Text>
 
       <View style={styles.card}>
+        <Text style={styles.label}>OTP Channel</Text>
+        <View style={styles.channelRow}>
+          {(["WHATSAPP", "EMAIL"] as OtpChannel[]).map((item) => (
+            <TouchableOpacity
+              key={item}
+              style={[
+                styles.channelChip,
+                channel === item && styles.channelChipActive,
+              ]}
+              disabled={otpSent}
+              onPress={() => setChannel(item)}
+            >
+              <Text
+                style={[
+                  styles.channelText,
+                  channel === item && styles.channelTextActive,
+                ]}
+              >
+                {item === "WHATSAPP" ? "WhatsApp" : "Email"}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
         <Text style={styles.label}>Mobile Number</Text>
         <TextInput
           style={styles.input}
@@ -160,6 +196,22 @@ export default function PartnerLoginScreen() {
           placeholderTextColor="#9ca3af"
           editable={!otpSent}
         />
+
+        {channel === "EMAIL" ? (
+          <>
+            <Text style={styles.label}>Email Address</Text>
+            <TextInput
+              style={styles.input}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              value={email}
+              onChangeText={setEmail}
+              placeholder="partner@example.com"
+              placeholderTextColor="#9ca3af"
+              editable={!otpSent}
+            />
+          </>
+        ) : null}
 
         <Text style={styles.label}>Partner Name (Optional)</Text>
         <TextInput
@@ -187,12 +239,6 @@ export default function PartnerLoginScreen() {
           </TouchableOpacity>
         ) : (
           <>
-            {devCodeHint ? (
-              <View style={styles.devBox}>
-                <Text style={styles.devText}>Dev OTP Code: {devCodeHint}</Text>
-              </View>
-            ) : null}
-
             <Text style={styles.label}>Verification Code (OTP)</Text>
             <TextInput
               style={styles.input}
@@ -271,6 +317,32 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#e5e7eb",
   },
+  channelRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 14,
+  },
+  channelChip: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: "center",
+    backgroundColor: "#f9fafb",
+  },
+  channelChipActive: {
+    borderColor: "#0f766e",
+    backgroundColor: "#f0fdfa",
+  },
+  channelText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#4b5563",
+  },
+  channelTextActive: {
+    color: "#0f766e",
+  },
   label: {
     fontSize: 13,
     fontWeight: "600",
@@ -307,15 +379,6 @@ const styles = StyleSheet.create({
   },
   secondaryBtnText: { color: "#0f766e", fontWeight: "700", fontSize: 14 },
   disabled: { opacity: 0.6 },
-  devBox: {
-    backgroundColor: "#f0fdfa",
-    borderColor: "#99f6e4",
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 10,
-    marginBottom: 12,
-  },
-  devText: { color: "#0f766e", fontWeight: "700", fontSize: 13 },
   linkBtn: { marginTop: 14, alignItems: "center" },
   linkText: { color: "#0f766e", fontWeight: "600", fontSize: 13 },
 });

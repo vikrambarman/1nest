@@ -5,6 +5,7 @@ import {
   rejectEstimateSchema,
 } from "@/modules/estimates/estimate.schema";
 import { calculateEstimate } from "@/modules/estimates/estimate-calculation";
+import { notifyEstimateApproved } from "@/modules/notifications/notification.service";
 import { EstimateStatus, RequestStatus } from "@1nest/db";
 
 async function generateEstimateNumber(): Promise<string> {
@@ -258,10 +259,7 @@ export async function getCustomerEstimates(userId: string) {
   });
 }
 
-export async function getCustomerEstimateById(
-  id: string,
-  userId: string
-) {
+export async function getCustomerEstimateById(id: string, userId: string) {
   const estimate = await prisma.estimate.findFirst({
     where: {
       id,
@@ -338,6 +336,13 @@ export async function approveEstimate(id: string, userId: string) {
     RequestStatus.ESTIMATE_APPROVED,
     `Estimate ${estimate.estimateNumber} approved by customer`
   );
+
+  void notifyEstimateApproved({
+    reference: estimate.request.reference,
+    estimateNumber: estimate.estimateNumber,
+    totalAmount: String(estimate.totalAmount),
+    requestId: estimate.requestId,
+  });
 
   return updatedEstimate;
 }

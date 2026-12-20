@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth";
 
 const COOLDOWN_SECONDS = 30;
+type OtpChannel = "WHATSAPP" | "EMAIL";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -23,10 +24,11 @@ export default function LoginScreen() {
   const { sendOtp, verifyOtp } = useAuth();
 
   const [step, setStep] = useState<"phone" | "otp">("phone");
+  const [channel, setChannel] = useState<OtpChannel>("WHATSAPP");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [name, setName] = useState("");
-  const [devCode, setDevCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [cooldownSec, setCooldownSec] = useState(0);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -96,13 +98,23 @@ export default function LoginScreen() {
       return;
     }
 
+    if (channel === "EMAIL" && !email.trim().includes("@")) {
+      Alert.alert("Error", "Enter valid email address");
+      return;
+    }
+
     if (cooldownSec > 0 || loading) return;
 
     setLoading(true);
 
     try {
-      const result = await sendOtp(cleanPhone);
-      setDevCode(result.devCode ?? "");
+      await (sendOtp as (
+        p: string,
+        opts?: { channel?: OtpChannel; email?: string }
+      ) => Promise<unknown>)(cleanPhone, {
+        channel,
+        email: channel === "EMAIL" ? email.trim() : undefined,
+      });
       setStep("otp");
       setCooldownSec(COOLDOWN_SECONDS);
     } catch (error) {
@@ -183,8 +195,7 @@ export default function LoginScreen() {
 
         <Text style={styles.title}>Welcome to 1Nest</Text>
         <Text style={styles.subtitle}>
-          Sign in with your mobile number to book local services, track
-          requests, and pay dues.
+          Sign in to book local services, track requests, and pay dues.
         </Text>
       </Animated.View>
 
@@ -207,6 +218,29 @@ export default function LoginScreen() {
       >
         {step === "phone" ? (
           <>
+            <Text style={styles.label}>OTP Channel</Text>
+            <View style={styles.channelRow}>
+              {(["WHATSAPP", "EMAIL"] as OtpChannel[]).map((item) => (
+                <TouchableOpacity
+                  key={item}
+                  style={[
+                    styles.channelChip,
+                    channel === item && styles.channelChipActive,
+                  ]}
+                  onPress={() => setChannel(item)}
+                >
+                  <Text
+                    style={[
+                      styles.channelText,
+                      channel === item && styles.channelTextActive,
+                    ]}
+                  >
+                    {item === "WHATSAPP" ? "WhatsApp" : "Email"}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
             <Text style={styles.label}>Mobile Number</Text>
             <TextInput
               style={styles.input}
@@ -217,6 +251,21 @@ export default function LoginScreen() {
               value={phone}
               onChangeText={setPhone}
             />
+
+            {channel === "EMAIL" ? (
+              <>
+                <Text style={styles.label}>Email Address</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="you@example.com"
+                  placeholderTextColor="#9ca3af"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  value={email}
+                  onChangeText={setEmail}
+                />
+              </>
+            ) : null}
 
             <TouchableOpacity
               style={[styles.button, sendDisabled && styles.disabled]}
@@ -235,12 +284,6 @@ export default function LoginScreen() {
           </>
         ) : (
           <>
-            {devCode ? (
-              <View style={styles.devBox}>
-                <Text style={styles.devText}>Dev OTP: {devCode}</Text>
-              </View>
-            ) : null}
-
             <Text style={styles.label}>6-Digit OTP</Text>
             <TextInput
               style={styles.input}
@@ -361,6 +404,32 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 2,
   },
+  channelRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 14,
+  },
+  channelChip: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: "center",
+    backgroundColor: "#f9fafb",
+  },
+  channelChipActive: {
+    borderColor: "#4f46e5",
+    backgroundColor: "#eef2ff",
+  },
+  channelText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#4b5563",
+  },
+  channelTextActive: {
+    color: "#4f46e5",
+  },
   label: {
     fontSize: 13,
     fontWeight: "700",
@@ -405,19 +474,6 @@ const styles = StyleSheet.create({
     color: "#ffffff",
     fontWeight: "800",
     fontSize: 15,
-  },
-  devBox: {
-    backgroundColor: "#fffbeb",
-    borderColor: "#fde68a",
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 14,
-  },
-  devText: {
-    color: "#b45309",
-    fontWeight: "800",
-    fontSize: 13,
   },
   link: {
     marginTop: 16,

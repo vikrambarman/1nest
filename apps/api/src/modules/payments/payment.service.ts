@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { AppError } from "@/lib/errors";
 import { toPaise, paiseToDecimalString } from "@/lib/money";
 import { getPaymentGateway } from "@/modules/payments/payment-gateway";
+import { notifyPaymentSuccess } from "@/modules/notifications/notification.service";
 import {
   customerCreatePaymentSchema,
   verifyRazorpayPaymentSchema,
@@ -72,6 +73,29 @@ async function assertNoSuccessfulPayment(filter: {
       paymentId: existing.id,
     });
   }
+}
+
+async function emitPaymentSuccessNotification(paymentId: string) {
+  const p = await prisma.payment.findUnique({
+    where: { id: paymentId },
+    include: {
+      user: { select: { id: true, email: true, phone: true } },
+      request: {
+        select: { reference: true, customerEmail: true, customerPhone: true },
+      },
+    },
+  });
+  if (!p) return;
+
+  await notifyPaymentSuccess({
+    userId: p.userId ?? p.user?.id ?? null,
+    customerEmail: p.request?.customerEmail ?? p.user?.email ?? null,
+    customerPhone: p.request?.customerPhone ?? p.user?.phone ?? null,
+    paymentNumber: p.paymentNumber,
+    reference: p.request?.reference ?? p.paymentNumber,
+    amount: String(p.amount),
+    method: p.method,
+  });
 }
 
 async function createGatewayOrderForPayment(input: {
@@ -468,10 +492,7 @@ async function applyPaymentSideEffects(paymentId: string) {
   }
 }
 
-export async function verifyRazorpayPayment(
-  userId: string,
-  body: unknown
-) {
+export async function verifyRazorpayPayment(userId: string, body: unknown) {
   const input = verifyRazorpayPaymentSchema.parse(body);
 
   const payment = await prisma.payment.findFirst({
@@ -529,14 +550,12 @@ export async function verifyRazorpayPayment(
 
   await createInvoiceForPayment(updatedPayment.id);
   await applyPaymentSideEffects(updatedPayment.id);
+  void emitPaymentSuccessNotification(updatedPayment.id);
 
   return updatedPayment;
 }
 
-export async function handleRazorpayWebhook(
-  rawBody: string,
-  signature: string
-) {
+export async function handleRazorpayWebhook(rawBody: string, signature: string) {
   const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
 
   if (!webhookSecret) {
@@ -550,10 +569,7 @@ export async function handleRazorpayWebhook(
   let isValid = false;
 
   try {
-    isValid = timingSafeEqual(
-      Buffer.from(expected),
-      Buffer.from(signature)
-    );
+    isValid = timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
   } catch {
     isValid = false;
   }
@@ -600,6 +616,7 @@ export async function handleRazorpayWebhook(
 
     await createInvoiceForPayment(updatedPayment.id);
     await applyPaymentSideEffects(updatedPayment.id);
+    void emitPaymentSuccessNotification(updatedPayment.id);
 
     return { processed: true };
   }
@@ -684,6 +701,7 @@ export async function createAdminManualPayment(body: unknown) {
 
   await createInvoiceForPayment(payment.id);
   await applyPaymentSideEffects(payment.id);
+  void emitPaymentSuccessNotification(payment.id);
 
   return payment;
 }
@@ -823,6 +841,7 @@ export async function createWorkerCollectionPayment(input: {
   });
 
   await createInvoiceForPayment(payment.id);
+  void emitPaymentSuccessNotification(payment.id);
 
   return payment;
 }
@@ -902,6 +921,8 @@ export async function markPaymentPaid(id: string) {
       ]);
     }
   }
+
+  void emitPaymentSuccessNotification(updated.id);
 
   return updated;
 }
