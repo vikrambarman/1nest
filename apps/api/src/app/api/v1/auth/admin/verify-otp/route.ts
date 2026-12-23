@@ -20,13 +20,19 @@ export async function POST(request: Request) {
       status: 200,
     });
 
-    response.cookies.set(SESSION_COOKIE, data.token, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 7 * 24 * 60 * 60,
-    });
+    const cookieDomain =
+  process.env.COOKIE_DOMAIN ||
+  (process.env.NODE_ENV === "production" ? ".1nest.in" : undefined);
+
+response.cookies.set(SESSION_COOKIE, data.token, {
+  httpOnly: true,
+  sameSite: "lax",
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  ...(cookieDomain ? { domain: cookieDomain } : {}),
+  maxAge: 7 * 24 * 60 * 60,
+});
+
 
     return response;
   } catch (error) {

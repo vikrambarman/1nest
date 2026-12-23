@@ -1,13 +1,25 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-function getAllowedOrigins(): string[] {
-  return [
-    process.env.WEB_ORIGIN,
-    process.env.ADMIN_ORIGIN,
-    process.env.NEXT_PUBLIC_APP_URL,
-    process.env.NEXT_PUBLIC_ADMIN_URL,
-  ].filter(Boolean) as string[];
+function splitOrigins(value?: string): string[] {
+  if (!value) return [];
+  return value
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
 }
+
+function getAllowedOrigins(): string[] {
+  return Array.from(
+    new Set([
+      ...splitOrigins(process.env.WEB_ORIGIN),
+      ...splitOrigins(process.env.ADMIN_ORIGIN),
+      ...splitOrigins(process.env.NEXT_PUBLIC_APP_URL),
+      ...splitOrigins(process.env.NEXT_PUBLIC_ADMIN_URL),
+      ...splitOrigins(process.env.CORS_ORIGINS),
+    ])
+  );
+}
+
 
 export function middleware(request: NextRequest) {
   const origin = request.headers.get("origin");

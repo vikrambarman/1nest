@@ -15,12 +15,16 @@ export async function POST(request: Request) {
   }
 
   const response = NextResponse.json(ok(null, "Logged out"));
+  const cookieDomain =
+    process.env.COOKIE_DOMAIN ||
+    (process.env.NODE_ENV === "production" ? ".1nest.in" : undefined);
 
   response.cookies.set(SESSION_COOKIE, "", {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
+    ...(cookieDomain ? { domain: cookieDomain } : {}),
     maxAge: 0,
   });
 
