@@ -846,7 +846,10 @@ export async function createWorkerCollectionPayment(input: {
   return payment;
 }
 
-export async function markPaymentPaid(id: string) {
+export async function markPaymentPaid(
+  id: string,
+  options?: { note?: string }
+) {
   const existing = await prisma.payment.findUnique({
     where: { id },
     select: {
@@ -855,6 +858,7 @@ export async function markPaymentPaid(id: string) {
       purpose: true,
       requestId: true,
       status: true,
+      note: true,
       paidAt: true,
     },
   });
@@ -865,7 +869,7 @@ export async function markPaymentPaid(id: string) {
     throw err;
   }
 
-  if (existing.status === "REFUNDED") {
+  if (existing.status === PaymentStatus.REFUNDED) {
     const err = new Error("Refunded payment cannot be marked as paid") as Error & {
       statusCode?: number;
     };
@@ -873,12 +877,18 @@ export async function markPaymentPaid(id: string) {
     throw err;
   }
 
+  const extraNote = options?.note?.trim();
+  const mergedNote = extraNote
+    ? [existing.note, `Receipt note: ${extraNote}`].filter(Boolean).join(" | ")
+    : existing.note;
+
   const updated = await prisma.payment.update({
     where: { id },
     data: {
-      status: "SUCCESS",
+      status: PaymentStatus.SUCCESS,
       paidAt: existing.paidAt ?? new Date(),
       failedReason: null,
+      note: mergedNote,
     },
     select: {
       id: true,
@@ -887,44 +897,20 @@ export async function markPaymentPaid(id: string) {
       method: true,
       status: true,
       amount: true,
+      note: true,
       paidAt: true,
       updatedAt: true,
     },
   });
 
-  if (existing.requestId) {
-    const req = await prisma.serviceRequest.findUnique({
-      where: { id: existing.requestId },
-      select: { id: true, status: true },
-    });
-
-    const shouldAdvance =
-      req &&
-      ((existing.purpose === "BOOKING" && req.status === "PAYMENT_PENDING") ||
-        (existing.purpose === "ESTIMATE" &&
-          req.status === "ESTIMATE_APPROVED"));
-
-    if (req && shouldAdvance) {
-      await prisma.$transaction([
-        prisma.serviceRequest.update({
-          where: { id: req.id },
-          data: { status: "WORK_IN_PROGRESS" },
-        }),
-        prisma.requestStatusHistory.create({
-          data: {
-            requestId: req.id,
-            fromStatus: req.status,
-            toStatus: "WORK_IN_PROGRESS",
-            note: `Payment confirmed (${existing.paymentNumber}) — ready for work/assignment`,
-          },
-        }),
-      ]);
-    }
-  }
-
+  const invoice = await createInvoiceForPayment(updated.id);
+  await applyPaymentSideEffects(updated.id);
   void emitPaymentSuccessNotification(updated.id);
 
-  return updated;
+  return {
+    ...updated,
+    invoice,
+  };
 }
 
 export async function cancelPayment(id: string) {
@@ -942,7 +928,7 @@ export async function cancelPayment(id: string) {
     throw err;
   }
 
-  if (existing.status === "SUCCESS") {
+  if (existing.status === PaymentStatus.SUCCESS) {
     const err = new Error("Completed payment cannot be cancelled") as Error & {
       statusCode?: number;
     };
@@ -953,7 +939,7 @@ export async function cancelPayment(id: string) {
   return prisma.payment.update({
     where: { id },
     data: {
-      status: "CANCELLED",
+      status: PaymentStatus.CANCELLED,
     },
     select: {
       id: true,
@@ -965,4 +951,66 @@ export async function cancelPayment(id: string) {
       updatedAt: true,
     },
   });
+}
+
+export async function requestCustomerCashPayment(params: {
+  paymentNumber: string;
+  userId: string;
+  userName?: string | null;
+  userPhone?: string | null;
+  note?: string;
+}) {
+  const payment = await prisma.payment.findFirst({
+    where: {
+      paymentNumber: params.paymentNumber,
+      userId: params.userId,
+    },
+  });
+
+  if (!payment) {
+    throw new AppError("Payment not found", 404);
+  }
+
+  if (
+    payment.status === PaymentStatus.SUCCESS ||
+    payment.status === PaymentStatus.REFUNDED
+  ) {
+    throw new AppError(
+      "Completed or refunded payment cannot switch to cash",
+      400
+    );
+  }
+
+  const updated = await prisma.payment.update({
+    where: { id: payment.id },
+    data: {
+      method: PaymentMethod.CASH,
+      status: PaymentStatus.PENDING,
+      gatewayProvider: null,
+      gatewayOrderId: null,
+      gatewayPaymentId: null,
+      gatewaySignature: null,
+      failedReason: null,
+      note:
+        params.note ||
+        payment.note ||
+        "Customer requested cash/offline settlement",
+    },
+  });
+
+  await prisma.notification.create({
+    data: {
+      role: "ADMIN",
+      type: "PAYMENT_SUCCESS",
+      title: `Cash Request (${updated.paymentNumber})`,
+      message: `${params.userName || params.userPhone || "Customer"} requested cash payment of ₹${updated.amount}.`,
+      metadata: {
+        paymentId: updated.id,
+        paymentNumber: updated.paymentNumber,
+        mode: "CASH_REQUEST",
+      },
+    },
+  });
+
+  return updated;
 }

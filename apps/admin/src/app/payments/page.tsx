@@ -13,6 +13,7 @@ type PaymentRow = {
   status: string;
   amount: string | number;
   currency?: string;
+  note?: string | null;
   paidAt?: string | null;
   createdAt: string;
   user?: {
@@ -101,10 +102,23 @@ export default function AdminPaymentsPage() {
 
   const summary = useMemo(() => summarizePayments(payments), [payments]);
 
+  const pendingCashRequests = useMemo(
+    () =>
+      payments.filter(
+        (p) =>
+          p.method?.toUpperCase() === "CASH" &&
+          classifyPaymentStatus(p.status) === "INITIATED"
+      ),
+    [payments]
+  );
+
   const filteredPayments = useMemo(() => {
     const q = search.trim().toLowerCase();
     return payments.filter((p) => {
-      if (bucketFilter !== "ALL" && classifyPaymentStatus(p.status) !== bucketFilter) {
+      if (
+        bucketFilter !== "ALL" &&
+        classifyPaymentStatus(p.status) !== bucketFilter
+      ) {
         return false;
       }
       if (!q) return true;
@@ -122,13 +136,15 @@ export default function AdminPaymentsPage() {
       ).toLowerCase();
       const reqRef = (p.request?.reference || "").toLowerCase();
       const estNo = (p.estimate?.estimateNumber || "").toLowerCase();
+      const note = (p.note || "").toLowerCase();
 
       return (
         payNo.includes(q) ||
         custName.includes(q) ||
         custPhone.includes(q) ||
         reqRef.includes(q) ||
-        estNo.includes(q)
+        estNo.includes(q) ||
+        note.includes(q)
       );
     });
   }, [payments, bucketFilter, search]);
@@ -143,7 +159,7 @@ export default function AdminPaymentsPage() {
       });
       setMessage(
         endpoint === "mark-paid"
-          ? "Payment marked as paid."
+          ? "Payment marked as paid and invoice generated."
           : "Payment cancelled."
       );
       await loadPayments();
@@ -250,6 +266,68 @@ export default function AdminPaymentsPage() {
           </p>
         </div>
       </div>
+
+      {/* Pending Cash / Offline Requests Queue */}
+      {pendingCashRequests.length > 0 ? (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-amber-950">
+                Pending Cash / Offline Requests ({pendingCashRequests.length})
+              </h2>
+              <p className="text-xs text-amber-800">
+                Verify physical cash or offline receipt before marking paid.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {pendingCashRequests.map((p) => (
+              <div
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white px-4 py-3"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">
+                    <span className="font-mono">{p.paymentNumber}</span> · ₹
+                    {Number(p.amount || 0).toFixed(2)}
+                  </p>
+                  <p className="text-xs text-gray-600">
+                    {p.user?.name || p.request?.customerName || "Customer"}
+                    {p.request?.reference ? ` · Ref: ${p.request.reference}` : ""}
+                    {p.note ? ` · ${p.note}` : ""}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={`/payments/${p.id}`}
+                    className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                  >
+                    Inspect
+                  </Link>
+                  <button
+                    type="button"
+                    disabled={actionId === p.id}
+                    onClick={() => runPaymentAction(p.id, "mark-paid")}
+                    className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    {actionId === p.id ? "Updating..." : "Confirm Cash Paid"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actionId === p.id}
+                    onClick={() => runPaymentAction(p.id, "cancel")}
+                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {message ? (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">

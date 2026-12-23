@@ -15,9 +15,15 @@ import { useAuth } from "@/lib/auth";
 import { fetchCustomerPayments } from "@/lib/payments";
 import type { CustomerPaymentItem } from "@/lib/payment-types";
 
-type StatusFilter = "ALL" | "SUCCESS" | "INITIATED" | "FAILED";
+type StatusFilter = "ALL" | "SUCCESS" | "PENDING" | "INITIATED" | "FAILED";
 
-const FILTERS: StatusFilter[] = ["ALL", "SUCCESS", "INITIATED", "FAILED"];
+const FILTERS: StatusFilter[] = [
+  "ALL",
+  "SUCCESS",
+  "PENDING",
+  "INITIATED",
+  "FAILED",
+];
 
 function AnimatedPaymentCard({
   item,
@@ -60,6 +66,11 @@ function AnimatedPaymentCard({
 
   const isSuccess = item.status === "SUCCESS";
   const isFailed = item.status === "FAILED";
+  const isPendingCash = item.method === "CASH" && item.status === "PENDING";
+  const invoiceNumber =
+    (item as CustomerPaymentItem & { invoice?: { invoiceNumber?: string } | null })
+      .invoice?.invoiceNumber ?? null;
+
   const translateY = mountAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [14, 0],
@@ -86,6 +97,7 @@ function AnimatedPaymentCard({
             style={[
               styles.statusBadge,
               isSuccess && styles.successBadge,
+              isPendingCash && styles.cashBadge,
               isFailed && styles.failedBadge,
             ]}
           >
@@ -93,10 +105,11 @@ function AnimatedPaymentCard({
               style={[
                 styles.statusText,
                 isSuccess && styles.successStatus,
+                isPendingCash && styles.cashStatus,
                 isFailed && styles.failedStatus,
               ]}
             >
-              {item.status}
+              {isPendingCash ? "CASH PENDING" : item.status}
             </Text>
           </View>
         </View>
@@ -107,9 +120,16 @@ function AnimatedPaymentCard({
             "Payment"}
         </Text>
 
+        <Text style={styles.metaLine}>
+          {item.method}
+          {invoiceNumber ? ` · Receipt: ${invoiceNumber}` : ""}
+        </Text>
+
         <View style={styles.cardFooter}>
           <Text style={styles.amount}>₹{item.amount}</Text>
-          <Text style={styles.receiptLink}>View Receipt →</Text>
+          <Text style={styles.receiptLink}>
+            {isSuccess ? "View Receipt →" : "Open Details →"}
+          </Text>
         </View>
       </TouchableOpacity>
     </Animated.View>
@@ -222,7 +242,7 @@ export default function PaymentsScreen() {
             <Text style={styles.emptyTitle}>No payments found</Text>
             <Text style={styles.emptySub}>
               {selectedFilter === "ALL"
-                ? "Completed or initiated payments will appear here."
+                ? "Completed, pending cash, or initiated payments will appear here."
                 : `No payments in ${selectedFilter} status.`}
             </Text>
           </View>
@@ -362,6 +382,9 @@ const styles = StyleSheet.create({
   successBadge: {
     backgroundColor: "#dcfce7",
   },
+  cashBadge: {
+    backgroundColor: "#fef3c7",
+  },
   failedBadge: {
     backgroundColor: "#fee2e2",
   },
@@ -373,6 +396,9 @@ const styles = StyleSheet.create({
   successStatus: {
     color: "#15803d",
   },
+  cashStatus: {
+    color: "#b45309",
+  },
   failedStatus: {
     color: "#dc2626",
   },
@@ -381,6 +407,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
     color: "#111827",
+  },
+  metaLine: {
+    marginTop: 4,
+    fontSize: 12,
+    color: "#6b7280",
+    fontWeight: "600",
   },
   cardFooter: {
     marginTop: 11,

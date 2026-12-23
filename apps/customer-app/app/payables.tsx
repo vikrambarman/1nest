@@ -25,18 +25,48 @@ import {
 import { openRazorpayCheckout } from "@/lib/razorpay";
 import type { PayableItem } from "@/lib/payment-types";
 
+const API_BASE =
+  process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000";
+
+async function requestCashForPayment(
+  token: string,
+  paymentNumber: string,
+  note?: string
+) {
+  const res = await fetch(
+    `${API_BASE}/api/v1/customer/payments/${encodeURIComponent(
+      paymentNumber
+    )}/request-cash`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ note }),
+    }
+  );
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message ?? "Cash request failed");
+  }
+  return json.data;
+}
+
 function AnimatedPayableCard({
   item,
   index,
   isItemPaying,
   isAnyPaying,
   onPay,
+  onRequestCash,
 }: {
   item: PayableItem;
   index: number;
   isItemPaying: boolean;
   isAnyPaying: boolean;
   onPay: (item: PayableItem) => void;
+  onRequestCash: (item: PayableItem) => void;
 }) {
   const mountAnim = useRef(new Animated.Value(0)).current;
   const pressScale = useRef(new Animated.Value(1)).current;
@@ -102,21 +132,34 @@ function AnimatedPayableCard({
           </Text>
         </View>
 
-        <TouchableOpacity
-          style={[
-            styles.payButton,
-            isAnyPaying && !isItemPaying && styles.disabledButton,
-          ]}
-          activeOpacity={0.9}
-          disabled={isAnyPaying}
-          onPressIn={onPressIn}
-          onPressOut={onPressOut}
-          onPress={() => onPay(item)}
-        >
-          <Text style={styles.payButtonText}>
-            {isItemPaying ? "Processing..." : "Pay Now →"}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.actionCol}>
+          <TouchableOpacity
+            style={[
+              styles.payButton,
+              isAnyPaying && !isItemPaying && styles.disabledButton,
+            ]}
+            activeOpacity={0.9}
+            disabled={isAnyPaying}
+            onPressIn={onPressIn}
+            onPressOut={onPressOut}
+            onPress={() => onPay(item)}
+          >
+            <Text style={styles.payButtonText}>
+              {isItemPaying ? "Processing..." : "Pay Now →"}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.cashButton,
+              isAnyPaying && !isItemPaying && styles.disabledButton,
+            ]}
+            disabled={isAnyPaying}
+            onPress={() => onRequestCash(item)}
+          >
+            <Text style={styles.cashButtonText}>Request Cash</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </Animated.View>
   );
@@ -223,6 +266,35 @@ export default function PayablesScreen() {
     }
   }
 
+  async function handleRequestCash(item: PayableItem) {
+    if (!token || payingKey) return;
+    setPayingKey(item.key);
+    try {
+      const payment = await createCustomerPayment(token, {
+        sourceType: item.sourceType,
+        sourceId: item.sourceId,
+      });
+      await requestCashForPayment(
+        token,
+        payment.paymentNumber,
+        `Cash request from mobile app for ${item.title}`
+      );
+      Alert.alert(
+        "Cash Requested",
+        "Your cash/offline settlement request is pending admin verification."
+      );
+      await loadPayables();
+      router.push("/payments");
+    } catch (error) {
+      Alert.alert(
+        "Request Failed",
+        error instanceof Error ? error.message : "Unable to request cash"
+      );
+    } finally {
+      setPayingKey(null);
+    }
+  }
+
   return (
     <ScreenContainer backgroundColor="#f8fafc">
       <View style={styles.container}>
@@ -282,6 +354,7 @@ export default function PayablesScreen() {
                 isItemPaying={payingKey === item.key}
                 isAnyPaying={payingKey !== null}
                 onPay={handlePay}
+                onRequestCash={handleRequestCash}
               />
             )}
           />
@@ -387,6 +460,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 12,
   },
   amountCaption: {
     fontSize: 10,
@@ -401,11 +475,28 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: "#111827",
   },
+  actionCol: {
+    alignItems: "flex-end",
+    gap: 6,
+  },
   payButton: {
     backgroundColor: "#4f46e5",
     borderRadius: 12,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  cashButton: {
+    borderWidth: 1,
+    borderColor: "#d97706",
+    backgroundColor: "#fffbeb",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  cashButtonText: {
+    color: "#b45309",
+    fontWeight: "800",
+    fontSize: 11,
   },
   disabledButton: {
     opacity: 0.6,

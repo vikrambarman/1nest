@@ -54,8 +54,9 @@ type EstimateDetail = {
     customerPhone: string;
     customerEmail?: string | null;
     customerAddress?: string | null;
+    formData?: Record<string, unknown> | null;
     userId?: string | null;
-    service?: { id: string; name: string } | null;
+    service?: { id: string; name: string; tier?: string } | null;
   } | null;
   items?: EstimateLineItemRow[];
   payments?: EstimatePaymentRow[];
@@ -170,7 +171,15 @@ export default function AdminEstimateDetailPage() {
       setItems(
         mappedItems.length > 0
           ? mappedItems
-          : [{ name: "", description: "", type: "SERVICE", quantity: "1", unitPrice: "0" }]
+          : [
+              {
+                name: "",
+                description: "",
+                type: "SERVICE",
+                quantity: "1",
+                unitPrice: "0",
+              },
+            ]
       );
     } catch (err) {
       setError(
@@ -212,7 +221,13 @@ export default function AdminEstimateDetailPage() {
   function addItem() {
     setItems((prev) => [
       ...prev,
-      { name: "", description: "", type: "SERVICE", quantity: "1", unitPrice: "0" },
+      {
+        name: "",
+        description: "",
+        type: "SERVICE",
+        quantity: "1",
+        unitPrice: "0",
+      },
     ]);
   }
 
@@ -262,6 +277,46 @@ export default function AdminEstimateDetailPage() {
     }
   }
 
+  async function handleSendToCustomer() {
+    if (!estimate) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      await adminOpsRequest(
+        `/api/v1/admin/estimates/${encodeURIComponent(estimate.id)}/send`,
+        { method: "POST" }
+      );
+      setMessage("Estimate sent to customer (SENT).");
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to send estimate");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleCancelEstimate() {
+    if (!estimate) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      await adminOpsRequest(
+        `/api/v1/admin/estimates/${encodeURIComponent(estimate.id)}/cancel`,
+        { method: "POST" }
+      );
+      setMessage("Estimate cancelled.");
+      await loadDetail();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to cancel estimate"
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleDelete() {
     setSaving(true);
     setError("");
@@ -281,6 +336,13 @@ export default function AdminEstimateDetailPage() {
 
   const payments = Array.isArray(estimate?.payments) ? estimate.payments : [];
   const paymentSummary = useMemo(() => summarizePayments(payments), [payments]);
+  const formEntries = useMemo(() => {
+    const fd = estimate?.request?.formData;
+    if (!fd || typeof fd !== "object") return [];
+    return Object.entries(fd).filter(
+      ([, v]) => v !== null && v !== undefined && String(v).trim().length > 0
+    );
+  }, [estimate?.request?.formData]);
 
   const title = estimate
     ? `${estimate.request?.service?.name || "Estimate"} · ${estimate.request?.customerName || estimate.estimateNumber}`
@@ -314,9 +376,46 @@ export default function AdminEstimateDetailPage() {
               {estimate.request.customerName} ({estimate.request.customerPhone})
             </p>
           ) : null}
+          {formEntries.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {formEntries.map(([k, v]) => (
+                <span
+                  key={k}
+                  className="rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] text-gray-700"
+                >
+                  <strong className="capitalize">
+                    {k.replace(/[_-]+/g, " ")}:
+                  </strong>{" "}
+                  {String(v)}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {estimate?.status === "DRAFT" ? (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSendToCustomer}
+              className="rounded-xl bg-amber-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+            >
+              Send to Customer
+            </button>
+          ) : null}
+          {estimate &&
+          estimate.status !== "CANCELLED" &&
+          estimate.status !== "APPROVED" ? (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleCancelEstimate}
+              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+            >
+              Cancel Estimate
+            </button>
+          ) : null}
           {estimate?.request?.id ? (
             <Link
               href={`/requests/${estimate.request.id}`}

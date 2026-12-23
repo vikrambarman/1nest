@@ -20,7 +20,10 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     const { id } = await context.params;
-    const estimate = await sendEstimate(id);
+    const body = await request.json().catch(() => ({}));
+    const channels = Array.isArray(body?.channels) ? body.channels : ["EMAIL"];
+
+    const estimate = await sendEstimate(id, { channels });
 
     return NextResponse.json(ok(estimate, "Estimate sent"));
   } catch (error) {

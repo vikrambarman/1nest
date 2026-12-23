@@ -27,6 +27,7 @@ type PaymentDetail = {
   gatewayPaymentId?: string | null;
   failedReason?: string | null;
   note?: string | null;
+  collectionProofUrl?: string | null;
   paidAt?: string | null;
   createdAt: string;
   user?: {
@@ -82,6 +83,7 @@ export default function AdminPaymentDetailPage() {
   const id = params?.id ?? "";
 
   const [payment, setPayment] = useState<PaymentDetail | null>(null);
+  const [verificationNote, setVerificationNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
   const [error, setError] = useState("");
@@ -114,10 +116,17 @@ export default function AdminPaymentDetailPage() {
     setError("");
     setMessage("");
     try {
+      const trimmedNote = verificationNote.trim();
       await adminOpsRequest(
         `/api/v1/admin/payments/${encodeURIComponent(id)}/${endpoint}`,
-        { method: "POST" }
+        {
+          method: "POST",
+          ...(trimmedNote
+            ? { body: JSON.stringify({ note: trimmedNote }) }
+            : {}),
+        }
       );
+      setVerificationNote("");
       setMessage(
         endpoint === "mark-paid"
           ? "Payment marked as paid."
@@ -135,6 +144,11 @@ export default function AdminPaymentDetailPage() {
 
   const badge = getPaymentBadge(payment?.status);
   const bucket = classifyPaymentStatus(payment?.status);
+  const isActionable =
+    bucket === "INITIATED" ||
+    payment?.status?.toUpperCase() === "PENDING" ||
+    payment?.status?.toUpperCase() === "INITIATED";
+  const isGatewayPayment = payment?.method?.toUpperCase() === "GATEWAY";
   const refunds = Array.isArray(payment?.refunds) ? payment.refunds : [];
 
   const customerTitle =
@@ -169,8 +183,8 @@ export default function AdminPaymentDetailPage() {
           </div>
           {payment ? (
             <p className="mt-1 text-xs text-gray-500">
-              Amount: ₹{Number(payment.amount || 0).toFixed(2)} · {payment.method}{" "}
-              · {payment.purpose}
+              Amount: ₹{Number(payment.amount || 0).toFixed(2)} ·{" "}
+              {payment.method} · {payment.purpose}
             </p>
           ) : null}
         </div>
@@ -204,13 +218,22 @@ export default function AdminPaymentDetailPage() {
           ) : null}
 
           {/* Action Bar for Initiated/Pending Payments */}
-          {bucket === "INITIATED" ? (
+          {isActionable ? (
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50/50 p-4">
-              <p className="text-sm text-amber-900">
-                This payment is currently{" "}
-                <span className="font-semibold">{badge.label}</span> and not
-                counted in confirmed paid totals.
-              </p>
+              <div className="min-w-[260px] flex-1 space-y-2">
+                <p className="text-sm text-amber-900">
+                  This payment is currently{" "}
+                  <span className="font-semibold">{badge.label}</span> and not
+                  counted in confirmed paid totals.
+                </p>
+                <input
+                  type="text"
+                  value={verificationNote}
+                  onChange={(e) => setVerificationNote(e.target.value)}
+                  placeholder="Optional cash receipt / collector note for audit..."
+                  className="w-full rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs text-gray-900"
+                />
+              </div>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -234,7 +257,7 @@ export default function AdminPaymentDetailPage() {
 
           {/* Details Grid */}
           <div className="grid gap-6 lg:grid-cols-2">
-            <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-4">
+            <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5">
               <h2 className="text-base font-semibold text-gray-900">
                 Transaction Details
               </h2>
@@ -265,18 +288,44 @@ export default function AdminPaymentDetailPage() {
                       : "Not paid yet"}
                   </dd>
                 </div>
-                <div className="rounded-xl bg-gray-50 p-3 sm:col-span-2">
-                  <dt className="text-xs text-gray-500">Gateway Reference</dt>
-                  <dd className="mt-0.5 font-mono text-xs text-gray-800">
-                    Provider: {payment.gatewayProvider || "-"} · Order:{" "}
-                    {payment.gatewayOrderId || "-"} · Payment:{" "}
-                    {payment.gatewayPaymentId || "-"}
-                  </dd>
-                </div>
+
+                {isGatewayPayment ? (
+                  <div className="rounded-xl bg-gray-50 p-3 sm:col-span-2">
+                    <dt className="text-xs text-gray-500">Gateway Reference</dt>
+                    <dd className="mt-0.5 font-mono text-xs text-gray-800">
+                      Provider: {payment.gatewayProvider || "-"} · Order:{" "}
+                      {payment.gatewayOrderId || "-"} · Payment:{" "}
+                      {payment.gatewayPaymentId || "-"}
+                    </dd>
+                  </div>
+                ) : (
+                  <div className="rounded-xl bg-amber-50/70 p-3 sm:col-span-2">
+                    <dt className="text-xs text-amber-900">
+                      Offline / Cash Settlement
+                    </dt>
+                    <dd className="mt-0.5 text-xs text-amber-950">
+                      Method: {payment.method} · No gateway order ·{" "}
+                      {payment.collectionProofUrl
+                        ? `Proof: ${payment.collectionProofUrl}`
+                        : "Awaiting admin or collector verification"}
+                    </dd>
+                  </div>
+                )}
+
+                {payment.note || payment.failedReason ? (
+                  <div className="rounded-xl bg-gray-50 p-3 sm:col-span-2">
+                    <dt className="text-xs text-gray-500">
+                      Notes / Failure Reason
+                    </dt>
+                    <dd className="mt-0.5 text-xs text-gray-800">
+                      {payment.note || payment.failedReason}
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
             </section>
 
-            <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-4">
+            <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5">
               <h2 className="text-base font-semibold text-gray-900">
                 Linked Entities
               </h2>

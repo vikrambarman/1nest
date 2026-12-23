@@ -61,6 +61,7 @@ type RequestDetail = {
   preferredAt?: string | null;
   notes?: string | null;
   adminNotes?: string | null;
+  formData?: Record<string, unknown> | null;
   createdAt: string;
   service?: {
     id: string;
@@ -143,6 +144,14 @@ function getPaymentBadge(rawStatus?: string | null) {
     label,
     className: "border-amber-200 bg-amber-50 text-amber-800",
   };
+}
+
+function formatFormEntries(formData?: Record<string, unknown> | null) {
+  if (!formData || typeof formData !== "object") return [];
+  return Object.entries(formData).filter(([, val]) => {
+    if (val === null || val === undefined) return false;
+    return String(val).trim().length > 0;
+  });
 }
 
 export default function AdminRequestDetailPage() {
@@ -234,6 +243,26 @@ export default function AdminRequestDetailPage() {
     }
   }
 
+  async function handleSendEstimate(estimateId: string) {
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      await adminOpsRequest(
+        `/api/v1/admin/estimates/${encodeURIComponent(estimateId)}/send`,
+        { method: "POST" }
+      );
+      setMessage(
+        "Estimate sent to customer. Request status synced to ESTIMATE_SENT."
+      );
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to send estimate");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleDelete() {
     setSaving(true);
     setError("");
@@ -255,6 +284,10 @@ export default function AdminRequestDetailPage() {
   const payments = Array.isArray(reqDetail?.payments) ? reqDetail.payments : [];
   const jobs = Array.isArray(reqDetail?.jobs) ? reqDetail.jobs : [];
   const history = Array.isArray(reqDetail?.history) ? reqDetail.history : [];
+  const formEntries = useMemo(
+    () => formatFormEntries(reqDetail?.formData),
+    [reqDetail?.formData]
+  );
 
   const isTier1 = reqDetail?.service?.tier === "TIER1";
   const paymentSummary = useMemo(() => summarizePayments(payments), [payments]);
@@ -415,6 +448,26 @@ export default function AdminRequestDetailPage() {
                     {reqDetail.notes || "-"}
                   </dd>
                 </div>
+                {formEntries.length > 0 ? (
+                  <div className="rounded-xl bg-gray-50 p-3 sm:col-span-2">
+                    <dt className="text-xs text-gray-500">
+                      Occasion & Submitted Details
+                    </dt>
+                    <dd className="mt-1.5 flex flex-wrap gap-2">
+                      {formEntries.map(([key, val]) => (
+                        <span
+                          key={key}
+                          className="rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs text-gray-800"
+                        >
+                          <strong className="font-semibold capitalize">
+                            {key.replace(/[_-]+/g, " ")}:
+                          </strong>{" "}
+                          {String(val)}
+                        </span>
+                      ))}
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
             </section>
 
@@ -647,19 +700,31 @@ export default function AdminRequestDetailPage() {
               </section>
             ) : (
               <section className="rounded-2xl border border-gray-200 bg-white p-5">
-                <h2 className="text-base font-semibold text-gray-900">
-                  Estimates ({estimates.length})
-                </h2>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-base font-semibold text-gray-900">
+                    Estimates ({estimates.length})
+                  </h2>
+                  <Link
+                    href={`/estimates?requestId=${encodeURIComponent(
+                      reqDetail.id
+                    )}&create=1`}
+                    className="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-700"
+                  >
+                    + Create Estimate
+                  </Link>
+                </div>
+
                 {estimates.length === 0 ? (
                   <p className="mt-3 text-sm text-gray-600">
-                    No estimates created yet.
+                    No estimates created yet. Create a quote to send to the
+                    customer.
                   </p>
                 ) : (
                   <div className="mt-4 space-y-2.5 text-sm">
                     {estimates.map((est) => (
                       <div
                         key={est.id}
-                        className="flex items-center justify-between rounded-xl border border-gray-100 p-3"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 p-3"
                       >
                         <div>
                           <p className="font-mono text-xs font-semibold text-gray-900">
@@ -669,13 +734,31 @@ export default function AdminRequestDetailPage() {
                             {new Date(est.createdAt).toLocaleDateString()}
                           </p>
                         </div>
-                        <div className="text-right">
-                          <p className="font-semibold text-gray-900">
-                            ₹{Number(est.totalAmount || 0).toFixed(2)}
-                          </p>
-                          <span className="mt-1 inline-flex rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-700">
-                            {est.status}
-                          </span>
+                        <div className="flex items-center gap-3">
+                          <div className="text-right">
+                            <p className="font-semibold text-gray-900">
+                              ₹{Number(est.totalAmount || 0).toFixed(2)}
+                            </p>
+                            <span className="mt-0.5 inline-flex rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-700">
+                              {est.status}
+                            </span>
+                          </div>
+                          {est.status === "DRAFT" ? (
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handleSendEstimate(est.id)}
+                              className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+                            >
+                              Send
+                            </button>
+                          ) : null}
+                          <Link
+                            href={`/estimates/${est.id}`}
+                            className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                          >
+                            View
+                          </Link>
                         </div>
                       </div>
                     ))}

@@ -37,32 +37,32 @@ export async function GET(request: Request) {
         ...(status && status !== "ALL" ? { status: status as never } : {}),
         ...(search
           ? {
-              OR: [
-                { estimateNumber: { contains: search, mode: "insensitive" } },
-                {
-                  request: {
-                    reference: { contains: search, mode: "insensitive" },
+            OR: [
+              { estimateNumber: { contains: search, mode: "insensitive" } },
+              {
+                request: {
+                  reference: { contains: search, mode: "insensitive" },
+                },
+              },
+              {
+                request: {
+                  customerName: { contains: search, mode: "insensitive" },
+                },
+              },
+              {
+                request: {
+                  customerPhone: { contains: search, mode: "insensitive" },
+                },
+              },
+              {
+                request: {
+                  service: {
+                    name: { contains: search, mode: "insensitive" },
                   },
                 },
-                {
-                  request: {
-                    customerName: { contains: search, mode: "insensitive" },
-                  },
-                },
-                {
-                  request: {
-                    customerPhone: { contains: search, mode: "insensitive" },
-                  },
-                },
-                {
-                  request: {
-                    service: {
-                      name: { contains: search, mode: "insensitive" },
-                    },
-                  },
-                },
-              ],
-            }
+              },
+            ],
+          }
           : {}),
       },
       orderBy: { createdAt: "desc" },
@@ -89,8 +89,9 @@ export async function GET(request: Request) {
             reference: true,
             customerName: true,
             customerPhone: true,
+            formData: true,
             service: {
-              select: { id: true, name: true },
+              select: { id: true, name: true, tier: true },
             },
           },
         },
@@ -152,13 +153,28 @@ export async function POST(request: Request) {
 
     const reqRecord = await prisma.serviceRequest.findUnique({
       where: { id: requestId },
-      select: { id: true },
+      select: {
+        id: true,
+        service: {
+          select: { tier: true },
+        },
+      },
     });
 
     if (!reqRecord) {
       return NextResponse.json(
         fail("NOT_FOUND", "Linked service request not found"),
         { status: 404 }
+      );
+    }
+
+    if (reqRecord.service?.tier === "TIER1") {
+      return NextResponse.json(
+        fail(
+          "INVALID_TIER",
+          "TIER1 fixed-price services do not use estimates. Assign a worker directly."
+        ),
+        { status: 400 }
       );
     }
 

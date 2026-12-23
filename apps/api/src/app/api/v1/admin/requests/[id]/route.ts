@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { ok, fail } from "@/lib/api-response";
 import { hasAdminAccess } from "@/lib/admin-key";
 import { handleApiError } from "@/lib/error-handler";
-import { prisma } from "@1nest/db";
+import { prisma } from "@/lib/prisma";
+import { notifyRequestStatusChanged } from "@/modules/notifications/notification.service";
 
 export const dynamic = "force-dynamic";
 
@@ -147,6 +148,10 @@ export async function PATCH(request: Request, context: RouteContext) {
       where: { id },
       select: {
         id: true,
+        reference: true,
+        userId: true,
+        customerEmail: true,
+        customerPhone: true,
         status: true,
       },
     });
@@ -167,6 +172,8 @@ export async function PATCH(request: Request, context: RouteContext) {
       typeof body?.historyNote === "string" && body.historyNote.trim()
         ? body.historyNote.trim()
         : null;
+
+    const channels = Array.isArray(body?.channels) ? body.channels : ["EMAIL"];
 
     const data: {
       status?: never;
@@ -249,6 +256,20 @@ export async function PATCH(request: Request, context: RouteContext) {
 
       return record;
     });
+
+    if (nextStatus !== existing.status) {
+      void notifyRequestStatusChanged({
+        userId: existing.userId,
+        customerEmail: updated.customerEmail ?? existing.customerEmail,
+        customerPhone: updated.customerPhone ?? existing.customerPhone,
+        reference: existing.reference,
+        fromStatus: existing.status,
+        toStatus: nextStatus,
+        note: historyNote,
+        requestId: existing.id,
+        channels,
+      });
+    }
 
     return NextResponse.json(ok(updated, "Service request updated"));
   } catch (error) {
