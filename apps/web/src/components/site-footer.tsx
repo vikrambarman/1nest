@@ -6,9 +6,9 @@ export function SiteFooter() {
   return (
     <footer className="w-full border-t border-slate-800 bg-slate-950 text-slate-300">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-5">
           {/* Column 1: Brand & Local Presence */}
-          <div className="space-y-4">
+          <div className="space-y-4 lg:col-span-1">
             <Link href="/" className="inline-flex items-center gap-2.5">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-base font-extrabold text-white">
                 1n
@@ -18,7 +18,9 @@ export function SiteFooter() {
               </span>
             </Link>
             <p className="text-sm leading-relaxed text-slate-400">
-              Your trusted local service ecosystem in Ambikapur, Chhattisgarh — connecting households and businesses with verified professionals and Pandit Ji ritual packages.
+              Your trusted local service ecosystem in Ambikapur, Chhattisgarh —
+              connecting households and businesses with verified professionals and
+              Pandit Ji ritual packages.
             </p>
             <div className="pt-1">
               <WhatsAppButton label="Chat on WhatsApp" />
@@ -156,11 +158,55 @@ export function SiteFooter() {
               </li>
             </ul>
           </div>
+
+          {/* Column 5: Legal & Company */}
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+              Company & Legal
+            </h3>
+            <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
+              <li>
+                <Link href="/about" className="hover:text-white">
+                  About Us
+                </Link>
+              </li>
+              <li>
+                <Link href="/contact" className="hover:text-white">
+                  Contact & Support
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy-policy" className="hover:text-white">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms" className="hover:text-white">
+                  Terms & Conditions
+                </Link>
+              </li>
+              <li>
+                <Link href="/refund-policy" className="hover:text-white">
+                  Refund & Cancellation
+                </Link>
+              </li>
+            </ul>
+          </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-slate-800 pt-8 text-xs text-slate-500 sm:flex-row">
-          <p>© {new Date().getFullYear()} 1nest Platform · Ambikapur, Chhattisgarh. All rights reserved.</p>
-          <p>Transparent Estimates · Verified Execution · Digital Receipts</p>
+        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-slate-800 pt-8 text-xs text-slate-400 sm:flex-row">
+          <div className="text-center sm:text-left">
+            <p>
+              © {new Date().getFullYear()} 1nest Platform · Operated by{" "}
+              <strong className="font-semibold text-white">
+                Roitra Micon Company
+              </strong>{" "}
+              · Ambikapur, Chhattisgarh. All rights reserved.
+            </p>
+          </div>
+          <p className="text-slate-500">
+            Transparent Estimates · Verified Execution · Digital Receipts
+          </p>
         </div>
       </div>
     </footer>
