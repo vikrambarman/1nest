@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/ScreenContainer";
+import { Brand, Colors } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { fetchCustomerPayments } from "@/lib/payments";
 import type { CustomerPaymentItem } from "@/lib/payment-types";
@@ -131,12 +132,12 @@ export default function ReceiptScreen() {
   if (loading) {
     return (
       <ScreenContainer
-        backgroundColor="#f8fafc"
+        backgroundColor={Colors.light.background}
         headerTitle="Receipt"
         headerSubtitle="Digital Payment Voucher"
       >
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#4f46e5" />
+          <ActivityIndicator size="large" color={Brand.secondary} />
           <Text style={styles.loadingText}>Loading receipt...</Text>
         </View>
       </ScreenContainer>
@@ -146,7 +147,7 @@ export default function ReceiptScreen() {
   if (errorMessage || !payment) {
     return (
       <ScreenContainer
-        backgroundColor="#f8fafc"
+        backgroundColor={Colors.light.background}
         headerTitle="Receipt"
         headerSubtitle="Digital Payment Voucher"
       >
@@ -194,7 +195,7 @@ export default function ReceiptScreen() {
 
   return (
     <ScreenContainer
-      backgroundColor="#f8fafc"
+      backgroundColor={Colors.light.background}
       headerTitle="Receipt"
       headerSubtitle={payment.paymentNumber}
     >
@@ -322,7 +323,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     fontSize: 13,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
   },
   topBar: {
     flexDirection: "row",
@@ -342,35 +343,32 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   shareChip: {
-    backgroundColor: "#eef2ff",
+    backgroundColor: Brand.secondarySoft,
     paddingHorizontal: 13,
     paddingVertical: 6,
     borderRadius: 999,
   },
   shareChipText: {
-    color: "#4f46e5",
+    color: Brand.secondary,
     fontWeight: "800",
     fontSize: 12,
   },
   bannerCard: {
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.ink,
     borderRadius: 20,
     padding: 18,
     marginBottom: 14,
-    shadowColor: "#4f46e5",
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: "rgba(217, 119, 6, 0.35)",
   },
   bannerLabel: {
-    color: "#c7d2fe",
+    color: "#FDE68A",
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 0.8,
   },
   bannerNumber: {
-    color: "#ffffff",
+    color: "#CBD5E1",
     fontSize: 15,
     fontWeight: "700",
     marginTop: 6,
@@ -382,11 +380,11 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   card: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
   },
   detailRow: {
     flexDirection: "row",
@@ -397,29 +395,29 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: "#f3f4f6",
+    backgroundColor: "#f1f5f9",
     marginVertical: 10,
   },
   label: {
     fontSize: 13,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
     fontWeight: "600",
   },
   value: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#111827",
+    color: Colors.light.text,
     textAlign: "right",
     flexShrink: 1,
   },
   statusBadge: {
-    backgroundColor: "#f3f4f6",
+    backgroundColor: "#f1f5f9",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
   successBadge: {
-    backgroundColor: "#dcfce7",
+    backgroundColor: Brand.secondarySoft,
   },
   failedBadge: {
     backgroundColor: "#fee2e2",
@@ -430,7 +428,7 @@ const styles = StyleSheet.create({
     color: "#4b5563",
   },
   successText: {
-    color: "#15803d",
+    color: Brand.secondary,
   },
   failedText: {
     color: "#dc2626",
@@ -438,12 +436,12 @@ const styles = StyleSheet.create({
   notFoundTitle: {
     fontSize: 17,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
   },
   notFoundSub: {
     marginTop: 6,
     fontSize: 13,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
     textAlign: "center",
     lineHeight: 18,
   },
@@ -453,7 +451,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   retryBtn: {
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.primary,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
@@ -464,15 +462,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   secondaryBtn: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderWidth: 1,
-    borderColor: "#d1d5db",
+    borderColor: Colors.light.border,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
   },
   secondaryBtnText: {
-    color: "#111827",
+    color: Colors.light.text,
     fontWeight: "700",
     fontSize: 14,
   },

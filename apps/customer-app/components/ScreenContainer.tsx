@@ -7,10 +7,12 @@ import {
   ViewStyle,
   Animated,
   Platform,
+  Image,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePathname, useRouter } from "expo-router";
 import { useAuth } from "@/lib/auth";
+import { Brand, Colors } from "@/constants/theme";
 
 type NavItem = {
   key: string;
@@ -59,7 +61,7 @@ const BOTTOM_NAV_ITEMS: NavItem[] = [
 ];
 
 const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> = {
-  "/home": { title: "1Nest", subtitle: "Ambikapur Local Services" },
+  "/home": { title: "1nest", subtitle: "Ambikapur Local Services" },
   "/dashboard": { title: "Dashboard", subtitle: "Overview & Activity" },
   "/explore": { title: "Explore", subtitle: "Categories & Trending" },
   "/requests": { title: "My Requests", subtitle: "Live Booking Tracker" },
@@ -139,7 +141,7 @@ function BottomNavTab({
 export function ScreenContainer({
   children,
   style,
-  backgroundColor = "#f8fafc",
+  backgroundColor = Colors.light.background,
   headerTitle,
   headerSubtitle,
   showHeader = true,
@@ -162,7 +164,7 @@ export function ScreenContainer({
     Object.entries(ROUTE_TITLES).find(([prefix]) =>
       pathname.startsWith(prefix)
     )?.[1] ?? {
-      title: "1Nest",
+      title: Brand.name,
       subtitle: "Ambikapur Services",
     };
 
@@ -181,7 +183,11 @@ export function ScreenContainer({
       edges={["top", "left", "right"]}
       style={[
         styles.safe,
-        { backgroundColor: shouldRenderHeader ? "#1e1b4b" : backgroundColor },
+        {
+          backgroundColor: shouldRenderHeader
+            ? Brand.ink
+            : backgroundColor,
+        },
       ]}
     >
       {shouldRenderHeader ? (
@@ -194,7 +200,11 @@ export function ScreenContainer({
               onPress={() => router.push("/home")}
             >
               <View style={styles.brandLogo}>
-                <Text style={styles.brandLogoText}>1N</Text>
+                <Image
+                  source={require("@/assets/images/icon.png")}
+                  style={styles.brandLogoImage}
+                  resizeMode="contain"
+                />
               </View>
               <View style={styles.brandTextWrap}>
                 <Text style={styles.topTitle} numberOfLines={1}>
@@ -279,7 +289,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   topBarWrapper: {
-    backgroundColor: "#1e1b4b",
+    backgroundColor: Brand.ink,
     borderBottomLeftRadius: 22,
     borderBottomRightRadius: 22,
     overflow: "hidden",
@@ -287,8 +297,8 @@ const styles = StyleSheet.create({
     elevation: 6,
     ...Platform.select({
       ios: {
-        shadowColor: "#1e1b4b",
-        shadowOpacity: 0.24,
+        shadowColor: Brand.ink,
+        shadowOpacity: 0.22,
         shadowRadius: 12,
         shadowOffset: { width: 0, height: 4 },
       },
@@ -297,12 +307,12 @@ const styles = StyleSheet.create({
   },
   topAccentOrb: {
     position: "absolute",
-    right: -18,
-    top: -32,
-    width: 124,
-    height: 124,
-    borderRadius: 62,
-    backgroundColor: "rgba(99, 102, 241, 0.28)",
+    right: -20,
+    top: -34,
+    width: 128,
+    height: 128,
+    borderRadius: 64,
+    backgroundColor: "rgba(21, 128, 61, 0.28)",
   },
   topHeader: {
     minHeight: 66,
@@ -323,18 +333,17 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 13,
-    backgroundColor: "#4f46e5",
+    backgroundColor: Colors.light.surface,
     borderWidth: 1,
-    borderColor: "#a5b4fc",
+    borderColor: "rgba(245, 158, 11, 0.55)",
     justifyContent: "center",
     alignItems: "center",
     marginRight: 10,
+    overflow: "hidden",
   },
-  brandLogoText: {
-    color: "#ffffff",
-    fontWeight: "900",
-    fontSize: 15,
-    letterSpacing: 0.4,
+  brandLogoImage: {
+    width: 34,
+    height: 34,
   },
   brandTextWrap: {
     flex: 1,
@@ -356,13 +365,13 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#34d399",
+    backgroundColor: "#22C55E",
   },
   topSubtitle: {
     flex: 1,
     fontSize: 11,
     fontWeight: "600",
-    color: "#c7d2fe",
+    color: "#FDE68A",
   },
   headerActions: {
     flexDirection: "row",
@@ -371,15 +380,15 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   duesBtn: {
-    backgroundColor: "rgba(255, 255, 255, 0.16)",
+    backgroundColor: "rgba(217, 119, 6, 0.22)",
     borderWidth: 1,
-    borderColor: "rgba(199, 210, 254, 0.4)",
+    borderColor: "rgba(251, 191, 36, 0.55)",
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 999,
   },
   duesBtnText: {
-    color: "#ffffff",
+    color: "#FEF3C7",
     fontSize: 12,
     fontWeight: "800",
   },
@@ -387,14 +396,14 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: "#eef2ff",
+    backgroundColor: Brand.primarySoft,
     borderWidth: 1.5,
-    borderColor: "#a5b4fc",
+    borderColor: Brand.primary,
     justifyContent: "center",
     alignItems: "center",
   },
   profileBtnText: {
-    color: "#1e1b4b",
+    color: Brand.ink,
     fontSize: 15,
     fontWeight: "900",
   },
@@ -403,9 +412,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderTopWidth: 1,
-    borderTopColor: "#e5e7eb",
+    borderTopColor: Colors.light.border,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
@@ -414,7 +423,7 @@ const styles = StyleSheet.create({
     elevation: 12,
     ...Platform.select({
       ios: {
-        shadowColor: "#111827",
+        shadowColor: Brand.ink,
         shadowOpacity: 0.08,
         shadowRadius: 12,
         shadowOffset: { width: 0, height: -4 },
@@ -436,30 +445,30 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   navPillActive: {
-    backgroundColor: "#eef2ff",
+    backgroundColor: Brand.secondarySoft,
   },
   navIcon: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
   },
   navIconActive: {
-    color: "#4f46e5",
+    color: Brand.secondary,
   },
   navLabel: {
     fontSize: 11,
     fontWeight: "600",
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
   },
   navLabelActive: {
-    color: "#4f46e5",
+    color: Brand.secondary,
     fontWeight: "800",
   },
   activeDot: {
     width: 14,
     height: 2.5,
     borderRadius: 2,
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.primary,
     marginTop: 2,
   },
 });

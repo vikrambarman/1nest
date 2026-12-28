@@ -10,13 +10,14 @@ import {
   ScrollView,
   Keyboard,
   Animated,
+  Image,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAuth } from "@/lib/auth";
+import { Brand, Colors } from "@/constants/theme";
+import { useAuth, type OtpChannel } from "@/lib/auth";
 
 const COOLDOWN_SECONDS = 30;
-type OtpChannel = "WHATSAPP" | "EMAIL";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -93,12 +94,14 @@ export default function LoginScreen() {
 
   async function handleSendOtp() {
     const cleanPhone = phone.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
     if (cleanPhone.length < 10) {
       Alert.alert("Error", "Enter valid mobile number");
       return;
     }
 
-    if (channel === "EMAIL" && !email.trim().includes("@")) {
+    if (channel === "EMAIL" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       Alert.alert("Error", "Enter valid email address");
       return;
     }
@@ -108,12 +111,9 @@ export default function LoginScreen() {
     setLoading(true);
 
     try {
-      await (sendOtp as (
-        p: string,
-        opts?: { channel?: OtpChannel; email?: string }
-      ) => Promise<unknown>)(cleanPhone, {
+      await sendOtp(cleanPhone, {
         channel,
-        email: channel === "EMAIL" ? email.trim() : undefined,
+        email: channel === "EMAIL" ? cleanEmail : undefined,
       });
       setStep("otp");
       setCooldownSec(COOLDOWN_SECONDS);
@@ -172,28 +172,35 @@ export default function LoginScreen() {
       showsVerticalScrollIndicator={false}
     >
       <Animated.View
-        style={{
-          opacity: headerAnim,
-          transform: [
-            {
-              translateY: headerAnim.interpolate({
-                inputRange: [0, 1],
-                outputRange: [14, 0],
-              }),
-            },
-          ],
-        }}
+        style={[
+          styles.brandHeader,
+          {
+            opacity: headerAnim,
+            transform: [
+              {
+                translateY: headerAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [14, 0],
+                }),
+              },
+            ],
+          },
+        ]}
       >
         <View style={styles.brandRow}>
-          <View style={styles.brandBadge}>
-            <Text style={styles.brandBadgeText}>1N</Text>
+          <View style={styles.logoFrame}>
+            <Image
+              source={require("@/assets/images/icon.png")}
+              style={styles.logoImage}
+              resizeMode="contain"
+            />
           </View>
           <View style={styles.pill}>
             <Text style={styles.pillText}>1NEST • AMBIKAPUR</Text>
           </View>
         </View>
 
-        <Text style={styles.title}>Welcome to 1Nest</Text>
+        <Text style={styles.title}>Welcome to 1nest</Text>
         <Text style={styles.subtitle}>
           Sign in to book local services, track requests, and pay dues.
         </Text>
@@ -337,6 +344,8 @@ export default function LoginScreen() {
           </>
         )}
       </Animated.View>
+
+      <Text style={styles.legalNote}>Operated by Roitra Micon Company</Text>
     </ScrollView>
   );
 }
@@ -345,61 +354,66 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: 20,
-    backgroundColor: "#f8fafc",
+    backgroundColor: Colors.light.background,
+  },
+  brandHeader: {
+    marginBottom: 4,
   },
   brandRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginBottom: 12,
+    gap: 12,
+    marginBottom: 14,
   },
-  brandBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: "#4f46e5",
+  logoFrame: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: Brand.ink,
+    borderWidth: 1,
+    borderColor: "rgba(217, 119, 6, 0.35)",
     justifyContent: "center",
     alignItems: "center",
+    overflow: "hidden",
   },
-  brandBadgeText: {
-    color: "#ffffff",
-    fontSize: 15,
-    fontWeight: "900",
+  logoImage: {
+    width: 44,
+    height: 44,
   },
   pill: {
-    backgroundColor: "#eef2ff",
+    backgroundColor: Brand.secondarySoft,
     borderWidth: 1,
-    borderColor: "#c7d2fe",
+    borderColor: "#86efac",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
   pillText: {
-    color: "#4f46e5",
+    color: Brand.secondary,
     fontSize: 11,
     fontWeight: "800",
     letterSpacing: 0.5,
   },
   title: {
-    fontSize: 27,
+    fontSize: 28,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
   },
   subtitle: {
     fontSize: 14,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
     marginTop: 6,
     marginBottom: 20,
     lineHeight: 20,
   },
   card: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderRadius: 22,
     padding: 18,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
-    shadowColor: "#111827",
-    shadowOpacity: 0.04,
+    borderColor: Colors.light.border,
+    shadowColor: Brand.ink,
+    shadowOpacity: 0.05,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 2,
@@ -412,58 +426,58 @@ const styles = StyleSheet.create({
   channelChip: {
     flex: 1,
     borderWidth: 1,
-    borderColor: "#d1d5db",
+    borderColor: Colors.light.border,
     borderRadius: 10,
     paddingVertical: 10,
     alignItems: "center",
-    backgroundColor: "#f9fafb",
+    backgroundColor: Colors.light.background,
   },
   channelChipActive: {
-    borderColor: "#4f46e5",
-    backgroundColor: "#eef2ff",
+    borderColor: Brand.secondary,
+    backgroundColor: Brand.secondarySoft,
   },
   channelText: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#4b5563",
+    color: Colors.light.textSecondary,
   },
   channelTextActive: {
-    color: "#4f46e5",
+    color: Brand.secondary,
   },
   label: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#111827",
+    color: Colors.light.text,
     marginBottom: 6,
   },
   input: {
     borderWidth: 1,
-    borderColor: "#d1d5db",
+    borderColor: Colors.light.border,
     borderRadius: 12,
     paddingHorizontal: 15,
     paddingVertical: 13,
     marginBottom: 14,
-    backgroundColor: "#ffffff",
-    color: "#111827",
+    backgroundColor: Colors.light.surface,
+    color: Colors.light.text,
     fontSize: 15,
   },
   button: {
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.primary,
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: "center",
   },
   secondaryBtn: {
-    backgroundColor: "#eef2ff",
+    backgroundColor: Brand.secondarySoft,
     borderWidth: 1,
-    borderColor: "#c7d2fe",
+    borderColor: "#86efac",
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: "center",
     marginTop: 10,
   },
   secondaryBtnText: {
-    color: "#4f46e5",
+    color: Brand.secondary,
     fontWeight: "800",
     fontSize: 14,
   },
@@ -478,8 +492,14 @@ const styles = StyleSheet.create({
   link: {
     marginTop: 16,
     textAlign: "center",
-    color: "#4f46e5",
+    color: Brand.secondary,
     fontWeight: "700",
     fontSize: 13,
+  },
+  legalNote: {
+    marginTop: 14,
+    textAlign: "center",
+    fontSize: 12,
+    color: Colors.light.textSecondary,
   },
 });

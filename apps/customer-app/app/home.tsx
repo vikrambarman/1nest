@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/ScreenContainer";
+import { Brand, Colors } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { apiRequest } from "@/lib/api";
 import {
@@ -54,7 +55,7 @@ function PressableScale({
 
   function onPressIn() {
     Animated.spring(scale, {
-      toValue: 0.968,
+      toValue: 0.97,
       useNativeDriver: true,
       speed: 36,
       bounciness: 4,
@@ -99,7 +100,7 @@ export default function CustomerHomeScreen() {
   const trendAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.stagger(85, [
+    Animated.stagger(75, [
       Animated.spring(heroAnim, {
         toValue: 1,
         useNativeDriver: true,
@@ -171,14 +172,14 @@ export default function CustomerHomeScreen() {
   );
 
   return (
-    <ScreenContainer backgroundColor="#f8fafc">
+    <ScreenContainer backgroundColor={Colors.light.background}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            tintColor="#4f46e5"
+            tintColor={Brand.secondary}
             onRefresh={() => {
               setRefreshing(true);
               loadOverview();
@@ -240,7 +241,6 @@ export default function CustomerHomeScreen() {
           </View>
         </Animated.View>
 
-        {/* Category-wise Icons Grid */}
         <Animated.View
           style={{
             opacity: catAnim,
@@ -262,7 +262,10 @@ export default function CustomerHomeScreen() {
           </View>
 
           {loading ? (
-            <ActivityIndicator color="#4f46e5" style={{ marginVertical: 14 }} />
+            <ActivityIndicator
+              color={Brand.secondary}
+              style={{ marginVertical: 14 }}
+            />
           ) : categories.length === 0 ? (
             <View style={styles.emptyCard}>
               <Text style={styles.emptyText}>
@@ -312,7 +315,6 @@ export default function CustomerHomeScreen() {
           )}
         </Animated.View>
 
-        {/* Trending Services Showcase */}
         <Animated.View
           style={{
             opacity: trendAnim,
@@ -329,7 +331,7 @@ export default function CustomerHomeScreen() {
           <View style={styles.sectionRow}>
             <View style={styles.trendingHeaderLeft}>
               <View style={styles.firePill}>
-                <Text style={styles.firePillText}>🔥 TRENDING</Text>
+                <Text style={styles.firePillText}>TRENDING</Text>
               </View>
               <Text style={styles.sectionTitle}>Popular Now</Text>
             </View>
@@ -339,7 +341,10 @@ export default function CustomerHomeScreen() {
           </View>
 
           {loading ? (
-            <ActivityIndicator color="#4f46e5" style={{ marginVertical: 14 }} />
+            <ActivityIndicator
+              color={Brand.secondary}
+              style={{ marginVertical: 14 }}
+            />
           ) : trendingServices.length === 0 ? (
             <View style={styles.emptyCard}>
               <Text style={styles.emptyText}>No trending services yet.</Text>
@@ -413,7 +418,6 @@ export default function CustomerHomeScreen() {
           )}
         </Animated.View>
 
-        {/* Quick Shortcuts */}
         <Text style={[styles.sectionTitle, { marginTop: 20 }]}>
           Quick Shortcuts
         </Text>
@@ -423,7 +427,7 @@ export default function CustomerHomeScreen() {
             onPress={() => router.push("/dashboard")}
           >
             <View style={styles.tile}>
-              <View style={styles.tileDotIndigo} />
+              <View style={styles.tileDotSecondary} />
               <Text style={styles.tileTitle}>Dashboard</Text>
               <Text style={styles.tileSub}>Activity & status overview</Text>
             </View>
@@ -434,14 +438,13 @@ export default function CustomerHomeScreen() {
             onPress={() => router.push("/payables")}
           >
             <View style={styles.tile}>
-              <View style={styles.tileDotAmber} />
+              <View style={styles.tileDotPrimary} />
               <Text style={styles.tileTitle}>Payables</Text>
               <Text style={styles.tileSub}>Pending dues & checkout</Text>
             </View>
           </PressableScale>
         </View>
 
-        {/* Recent Payments */}
         <View style={styles.sectionRow}>
           <Text style={styles.sectionTitle}>Recent Payments</Text>
           <TouchableOpacity onPress={() => router.push("/payments")}>
@@ -450,7 +453,7 @@ export default function CustomerHomeScreen() {
         </View>
 
         {loading ? (
-          <ActivityIndicator color="#4f46e5" style={{ marginTop: 12 }} />
+          <ActivityIndicator color={Brand.secondary} style={{ marginTop: 12 }} />
         ) : payments.length === 0 ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>No recent payments yet</Text>
@@ -511,15 +514,12 @@ export default function CustomerHomeScreen() {
 const styles = StyleSheet.create({
   content: { padding: 18, paddingBottom: 28 },
   heroCard: {
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.ink,
     borderRadius: 22,
     padding: 18,
     marginBottom: 18,
-    shadowColor: "#4f46e5",
-    shadowOpacity: 0.22,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    borderWidth: 1,
+    borderColor: "rgba(217, 119, 6, 0.35)",
   },
   heroTopRow: {
     flexDirection: "row",
@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   heroGreeting: {
-    color: "#c7d2fe",
+    color: "#FDE68A",
     fontSize: 12,
     fontWeight: "700",
   },
@@ -539,16 +539,16 @@ const styles = StyleSheet.create({
     lineHeight: 26,
   },
   heroStatPill: {
-    backgroundColor: "#3730a3",
+    backgroundColor: "rgba(21, 128, 61, 0.25)",
     borderWidth: 1,
-    borderColor: "#818cf8",
+    borderColor: "rgba(34, 197, 94, 0.55)",
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 14,
     alignItems: "flex-end",
   },
   heroStatLabel: {
-    color: "#c7d2fe",
+    color: "#BBF7D0",
     fontSize: 9,
     fontWeight: "800",
     letterSpacing: 0.6,
@@ -560,7 +560,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   heroSub: {
-    color: "#eef2ff",
+    color: "#CBD5E1",
     fontSize: 13,
     marginTop: 10,
     lineHeight: 18,
@@ -571,18 +571,18 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   heroBtn: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Brand.primary,
     paddingHorizontal: 15,
     paddingVertical: 10,
     borderRadius: 12,
   },
-  heroBtnText: { color: "#4f46e5", fontWeight: "800", fontSize: 13 },
+  heroBtnText: { color: "#ffffff", fontWeight: "800", fontSize: 13 },
   heroGhostBtn: {
     paddingHorizontal: 15,
     paddingVertical: 10,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#a5b4fc",
+    borderColor: "rgba(253, 230, 138, 0.55)",
   },
   heroGhostBtnText: { color: "#ffffff", fontWeight: "700", fontSize: 13 },
   sectionRow: {
@@ -592,8 +592,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 10,
   },
-  sectionTitle: { fontSize: 16, fontWeight: "800", color: "#111827" },
-  linkText: { fontSize: 13, fontWeight: "700", color: "#4f46e5" },
+  sectionTitle: { fontSize: 16, fontWeight: "800", color: Colors.light.text },
+  linkText: { fontSize: 13, fontWeight: "700", color: Brand.secondary },
   categoryGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -605,13 +605,13 @@ const styles = StyleSheet.create({
     width: "23.5%",
   },
   categoryCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderRadius: 16,
     paddingVertical: 12,
     paddingHorizontal: 6,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
   },
   categoryIconBox: {
     width: 42,
@@ -638,9 +638,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   firePill: {
-    backgroundColor: "#fff7ed",
+    backgroundColor: Brand.primarySoft,
     borderWidth: 1,
-    borderColor: "#fed7aa",
+    borderColor: "#FCD34D",
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
@@ -648,7 +648,7 @@ const styles = StyleSheet.create({
   firePillText: {
     fontSize: 10,
     fontWeight: "800",
-    color: "#ea580c",
+    color: "#B45309",
   },
   trendingRow: {
     paddingRight: 8,
@@ -658,16 +658,11 @@ const styles = StyleSheet.create({
     width: 210,
   },
   trendCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#e0e7ff",
-    shadowColor: "#4f46e5",
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
+    borderColor: Colors.light.border,
   },
   trendTop: {
     flexDirection: "row",
@@ -689,8 +684,8 @@ const styles = StyleSheet.create({
   trendTag: {
     fontSize: 9,
     fontWeight: "800",
-    color: "#ea580c",
-    backgroundColor: "#fff7ed",
+    color: "#B45309",
+    backgroundColor: Brand.primarySoft,
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 999,
@@ -698,20 +693,20 @@ const styles = StyleSheet.create({
   trendTitle: {
     fontSize: 15,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
     minHeight: 38,
   },
   trendCategory: {
     fontSize: 11,
     fontWeight: "600",
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
     marginTop: 4,
   },
   trendFooter: {
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: "#f3f4f6",
+    borderTopColor: "#f1f5f9",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
@@ -719,10 +714,10 @@ const styles = StyleSheet.create({
   trendPrice: {
     fontSize: 15,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
   },
   trendBookPill: {
-    backgroundColor: "#eef2ff",
+    backgroundColor: Brand.secondarySoft,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
@@ -730,7 +725,7 @@ const styles = StyleSheet.create({
   trendBookText: {
     fontSize: 11,
     fontWeight: "800",
-    color: "#4f46e5",
+    color: Brand.secondary,
   },
   grid: {
     flexDirection: "row",
@@ -742,32 +737,32 @@ const styles = StyleSheet.create({
     width: "48.5%",
   },
   tile: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
     borderRadius: 16,
     padding: 14,
   },
-  tileDotIndigo: {
+  tileDotSecondary: {
     width: 9,
     height: 9,
     borderRadius: 5,
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.secondary,
     marginBottom: 8,
   },
-  tileDotAmber: {
+  tileDotPrimary: {
     width: 9,
     height: 9,
     borderRadius: 5,
-    backgroundColor: "#d97706",
+    backgroundColor: Brand.primary,
     marginBottom: 8,
   },
-  tileTitle: { fontSize: 15, fontWeight: "800", color: "#111827" },
-  tileSub: { fontSize: 12, color: "#6b7280", marginTop: 4 },
+  tileTitle: { fontSize: 15, fontWeight: "800", color: Colors.light.text },
+  tileSub: { fontSize: 12, color: Colors.light.textSecondary, marginTop: 4 },
   rowCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
     borderRadius: 16,
     padding: 14,
     marginBottom: 10,
@@ -781,37 +776,37 @@ const styles = StyleSheet.create({
   rowRight: {
     alignItems: "flex-end",
   },
-  rowTitle: { fontSize: 14, fontWeight: "700", color: "#111827" },
+  rowTitle: { fontSize: 14, fontWeight: "700", color: Colors.light.text },
   statusBadge: {
     alignSelf: "flex-start",
-    backgroundColor: "#f3f4f6",
+    backgroundColor: "#f1f5f9",
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
   },
   successBadge: {
-    backgroundColor: "#dcfce7",
+    backgroundColor: Brand.secondarySoft,
   },
   failedBadge: {
     backgroundColor: "#fee2e2",
   },
-  rowSub: { fontSize: 11, color: "#6b7280", fontWeight: "700" },
-  successText: { color: "#15803d" },
+  rowSub: { fontSize: 11, color: Colors.light.textSecondary, fontWeight: "700" },
+  successText: { color: Brand.secondary },
   failedText: { color: "#dc2626" },
-  rowAmount: { fontSize: 15, fontWeight: "800", color: "#111827" },
+  rowAmount: { fontSize: 15, fontWeight: "800", color: Colors.light.text },
   receiptHint: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#4f46e5",
+    color: Brand.secondary,
     marginTop: 3,
   },
   emptyCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
     borderRadius: 16,
     padding: 16,
   },
-  emptyTitle: { fontSize: 14, fontWeight: "700", color: "#111827" },
-  emptyText: { fontSize: 13, color: "#6b7280", marginTop: 4 },
+  emptyTitle: { fontSize: 14, fontWeight: "700", color: Colors.light.text },
+  emptyText: { fontSize: 13, color: Colors.light.textSecondary, marginTop: 4 },
 });

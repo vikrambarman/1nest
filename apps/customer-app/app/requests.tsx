@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/ScreenContainer";
+import { Brand, Colors } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { fetchCustomerRequests } from "@/lib/payments";
 
@@ -148,7 +149,7 @@ export default function CustomerRequestsScreen() {
   }, [loadRequests]);
 
   return (
-    <ScreenContainer backgroundColor="#f8fafc">
+    <ScreenContainer backgroundColor={Colors.light.background}>
       <View style={styles.container}>
         <View style={styles.titleRow}>
           <View style={{ flex: 1 }}>
@@ -169,7 +170,7 @@ export default function CustomerRequestsScreen() {
         {loading ? (
           <ActivityIndicator
             size="large"
-            color="#4f46e5"
+            color={Brand.secondary}
             style={{ marginTop: 24 }}
           />
         ) : (
@@ -181,7 +182,7 @@ export default function CustomerRequestsScreen() {
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
-                tintColor="#4f46e5"
+                tintColor={Brand.secondary}
                 onRefresh={() => {
                   setRefreshing(true);
                   loadRequests();
@@ -224,22 +225,22 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     gap: 10,
   },
-  title: { fontSize: 21, fontWeight: "800", color: "#111827" },
-  subtitle: { fontSize: 12, color: "#6b7280", marginTop: 2 },
+  title: { fontSize: 21, fontWeight: "800", color: Colors.light.text },
+  subtitle: { fontSize: 12, color: Colors.light.textSecondary, marginTop: 2 },
   newBtn: {
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.primary,
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 12,
   },
   newBtnText: { color: "#ffffff", fontWeight: "800", fontSize: 13 },
   card: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderRadius: 18,
     padding: 16,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
   },
   cardTop: {
     flexDirection: "row",
@@ -250,14 +251,14 @@ const styles = StyleSheet.create({
   serviceName: {
     fontSize: 16,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
     flex: 1,
   },
   statusBadge: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#4f46e5",
-    backgroundColor: "#eef2ff",
+    color: Brand.secondary,
+    backgroundColor: Brand.secondarySoft,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 999,
@@ -271,28 +272,32 @@ const styles = StyleSheet.create({
   addressText: {
     marginTop: 4,
     fontSize: 13,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
     lineHeight: 18,
   },
   cardFooter: {
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: "#f3f4f6",
+    borderTopColor: "#f1f5f9",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  priceText: { fontSize: 15, fontWeight: "800", color: "#111827" },
-  viewLink: { fontSize: 13, fontWeight: "800", color: "#4f46e5" },
+  priceText: { fontSize: 15, fontWeight: "800", color: Colors.light.text },
+  viewLink: { fontSize: 13, fontWeight: "800", color: Brand.secondary },
   emptyCard: {
     marginTop: 14,
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderRadius: 18,
     padding: 18,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
   },
-  emptyTitle: { fontSize: 15, fontWeight: "700", color: "#111827" },
-  emptyText: { color: "#6b7280", fontSize: 13, marginTop: 4 },
+  emptyTitle: { fontSize: 15, fontWeight: "700", color: Colors.light.text },
+  emptyText: {
+    color: Colors.light.textSecondary,
+    fontSize: 13,
+    marginTop: 4,
+  },
 });

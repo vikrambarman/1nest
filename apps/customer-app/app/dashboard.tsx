@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/ScreenContainer";
+import { Brand, Colors } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 
 function AnimatedActionCard({
@@ -34,8 +35,8 @@ function AnimatedActionCard({
   useEffect(() => {
     Animated.timing(mountAnim, {
       toValue: 1,
-      duration: 320,
-      delay: Math.min(index * 65, 300),
+      duration: 300,
+      delay: Math.min(index * 60, 260),
       useNativeDriver: true,
     }).start();
   }, [index, mountAnim]);
@@ -114,7 +115,7 @@ export default function CustomerDashboardScreen() {
   });
 
   return (
-    <ScreenContainer backgroundColor="#f8fafc">
+    <ScreenContainer backgroundColor={Colors.light.background}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -167,8 +168,8 @@ export default function CustomerDashboardScreen() {
           index={0}
           title="Explore Services"
           badgeLabel="Browse"
-          badgeStyle={styles.badgeIndigo}
-          badgeTextStyle={styles.badgeIndigoText}
+          badgeStyle={styles.badgeEmerald}
+          badgeTextStyle={styles.badgeEmeraldText}
           description="Search categories, check pricing, and submit a new service request."
           onPress={() => router.push("/explore")}
         />
@@ -177,8 +178,8 @@ export default function CustomerDashboardScreen() {
           index={1}
           title="My Requests"
           badgeLabel="Track"
-          badgeStyle={styles.badgeIndigo}
-          badgeTextStyle={styles.badgeIndigoText}
+          badgeStyle={styles.badgeEmerald}
+          badgeTextStyle={styles.badgeEmeraldText}
           description="View your submitted service requests, status updates, and request details."
           onPress={() => router.push("/requests")}
         />
@@ -197,8 +198,8 @@ export default function CustomerDashboardScreen() {
           index={3}
           title="Payment History & Receipts"
           badgeLabel="Records"
-          badgeStyle={styles.badgeGreen}
-          badgeTextStyle={styles.badgeGreenText}
+          badgeStyle={styles.badgeEmerald}
+          badgeTextStyle={styles.badgeEmeraldText}
           description="Inspect past transactions, payment status, and itemized receipts."
           onPress={() => router.push("/payments")}
         />
@@ -213,15 +214,12 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   heroCard: {
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.ink,
     borderRadius: 22,
     padding: 18,
     marginBottom: 20,
-    shadowColor: "#4f46e5",
-    shadowOpacity: 0.22,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    borderWidth: 1,
+    borderColor: "rgba(217, 119, 6, 0.35)",
   },
   heroRow: {
     flexDirection: "row",
@@ -231,15 +229,15 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: "#3730a3",
+    backgroundColor: Brand.secondarySoft,
     borderWidth: 1.5,
-    borderColor: "#a5b4fc",
+    borderColor: Brand.secondary,
     justifyContent: "center",
     alignItems: "center",
     marginRight: 14,
   },
   avatarText: {
-    color: "#ffffff",
+    color: Brand.ink,
     fontSize: 20,
     fontWeight: "800",
   },
@@ -247,7 +245,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heroBadge: {
-    color: "#c7d2fe",
+    color: "#FDE68A",
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 0.8,
@@ -259,7 +257,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   heroSub: {
-    color: "#e0e7ff",
+    color: "#CBD5E1",
     fontSize: 13,
     marginTop: 2,
   },
@@ -270,13 +268,13 @@ const styles = StyleSheet.create({
   },
   heroPrimaryBtn: {
     flex: 1,
-    backgroundColor: "#ffffff",
+    backgroundColor: Brand.primary,
     paddingVertical: 11,
     borderRadius: 12,
     alignItems: "center",
   },
   heroPrimaryBtnText: {
-    color: "#4f46e5",
+    color: "#ffffff",
     fontWeight: "800",
     fontSize: 13,
   },
@@ -285,7 +283,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#a5b4fc",
+    borderColor: "rgba(253, 230, 138, 0.55)",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -297,13 +295,13 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
     marginBottom: 12,
   },
   actionCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
     borderRadius: 18,
     padding: 16,
     marginBottom: 12,
@@ -317,34 +315,34 @@ const styles = StyleSheet.create({
   actionTitle: {
     fontSize: 15,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
     flex: 1,
   },
   actionDesc: {
     fontSize: 13,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
     marginTop: 5,
     lineHeight: 18,
   },
   cardLinkHint: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#4f46e5",
+    color: Brand.secondary,
     marginTop: 10,
   },
-  badgeIndigo: {
-    backgroundColor: "#eef2ff",
+  badgeEmerald: {
+    backgroundColor: Brand.secondarySoft,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 999,
   },
-  badgeIndigoText: {
+  badgeEmeraldText: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#4f46e5",
+    color: Brand.secondary,
   },
   badgeAmber: {
-    backgroundColor: "#fef3c7",
+    backgroundColor: Brand.primarySoft,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 999,
@@ -352,17 +350,6 @@ const styles = StyleSheet.create({
   badgeAmberText: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#b45309",
-  },
-  badgeGreen: {
-    backgroundColor: "#dcfce7",
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  badgeGreenText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#15803d",
+    color: "#B45309",
   },
 });

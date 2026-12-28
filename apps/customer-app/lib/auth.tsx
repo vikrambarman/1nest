@@ -10,6 +10,13 @@ import { apiRequest } from "./api";
 const TOKEN_KEY = "onenest_token";
 const USER_KEY = "onenest_user";
 
+export type OtpChannel = "WHATSAPP" | "EMAIL";
+
+export type SendOtpOptions = {
+  channel?: OtpChannel;
+  email?: string;
+};
+
 export type MobileAuthUser = {
   id: string;
   phone: string;
@@ -22,7 +29,10 @@ type AuthContextValue = {
   user: MobileAuthUser | null;
   token: string | null;
   loading: boolean;
-  sendOtp: (phone: string) => Promise<{ devCode?: string }>;
+  sendOtp: (
+    phone: string,
+    opts?: SendOtpOptions
+  ) => Promise<{ maskedPhone?: string; devCode?: string }>;
   verifyOtp: (phone: string, code: string, name?: string) => Promise<void>;
   logout: () => Promise<void>;
 };
@@ -54,13 +64,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     restoreSession();
   }, []);
 
-  async function sendOtp(phone: string) {
+  async function sendOtp(phone: string, opts?: SendOtpOptions) {
+    const cleanPhone = phone.trim();
+    const cleanEmail = opts?.email?.trim().toLowerCase();
+    const channel = opts?.channel;
+
+    const payload: {
+      phone: string;
+      channel?: OtpChannel;
+      email?: string;
+    } = { phone: cleanPhone };
+
+    if (channel) {
+      payload.channel = channel;
+    }
+    if (channel === "EMAIL" && cleanEmail) {
+      payload.email = cleanEmail;
+    }
+
     const data = await apiRequest<{
       maskedPhone: string;
       devCode?: string;
     }>("/api/v1/auth/otp/send", {
       method: "POST",
-      body: { phone },
+      body: payload,
     });
 
     return data;
@@ -73,8 +100,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }>("/api/v1/auth/otp/verify", {
       method: "POST",
       body: {
-        phone,
-        code,
+        phone: phone.trim(),
+        code: code.trim(),
         name,
       },
     });

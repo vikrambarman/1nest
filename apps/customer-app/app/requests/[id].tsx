@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/ScreenContainer";
+import { Brand, Colors } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { apiRequest } from "@/lib/api";
 
@@ -111,8 +112,11 @@ export default function RequestDetailScreen() {
         { token }
       );
       const data =
-        res && typeof res === "object" && "data" in res && (res as { data?: unknown }).data
-          ? ((res as { data: TrackingPayload }).data)
+        res &&
+        typeof res === "object" &&
+        "data" in res &&
+        (res as { data?: unknown }).data
+          ? (res as { data: TrackingPayload }).data
           : (res as TrackingPayload);
       setTracking(data);
     } catch {
@@ -171,7 +175,7 @@ export default function RequestDetailScreen() {
 
   return (
     <ScreenContainer
-      backgroundColor="#f8fafc"
+      backgroundColor={Colors.light.background}
       headerTitle="Request Details"
       headerSubtitle={
         detail?.reference ? `Ref: ${detail.reference}` : "Live Status & Timeline"
@@ -183,7 +187,7 @@ export default function RequestDetailScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            tintColor="#4f46e5"
+            tintColor={Brand.secondary}
             onRefresh={() => {
               setRefreshing(true);
               loadDetail();
@@ -208,7 +212,7 @@ export default function RequestDetailScreen() {
         {loading ? (
           <ActivityIndicator
             size="large"
-            color="#4f46e5"
+            color={Brand.secondary}
             style={{ marginTop: 28 }}
           />
         ) : !detail ? (
@@ -252,7 +256,9 @@ export default function RequestDetailScreen() {
             {activeJob ? (
               <View style={styles.card}>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.sectionTitle}>Assigned Professional & Tracking</Text>
+                  <Text style={styles.sectionTitle}>
+                    Assigned Professional & Tracking
+                  </Text>
                   <View style={styles.jobBadge}>
                     <Text style={styles.jobBadgeText}>
                       {activeJob.status.replaceAll("_", " ")}
@@ -282,7 +288,8 @@ export default function RequestDetailScreen() {
                       </Text>
                     </View>
                     <Text style={styles.liveMeta}>
-                      Coordinates: {liveLoc.lat.toFixed(5)}, {liveLoc.lng.toFixed(5)}
+                      Coordinates: {liveLoc.lat.toFixed(5)},{" "}
+                      {liveLoc.lng.toFixed(5)}
                       {liveLoc.lastLocationAt
                         ? ` • Updated ${new Date(
                             liveLoc.lastLocationAt
@@ -376,31 +383,28 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   stripBackBtn: {
-    backgroundColor: "#eef2ff",
+    backgroundColor: Brand.secondarySoft,
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 999,
   },
   stripBackText: {
-    color: "#4f46e5",
+    color: Brand.secondary,
     fontWeight: "700",
     fontSize: 12,
   },
   stripRef: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
   },
   heroCard: {
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.ink,
     borderRadius: 20,
     padding: 18,
     marginBottom: 14,
-    shadowColor: "#4f46e5",
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: "rgba(217, 119, 6, 0.35)",
   },
   rowBetween: {
     flexDirection: "row",
@@ -415,9 +419,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   statusPill: {
-    backgroundColor: "rgba(255,255,255,0.18)",
+    backgroundColor: "rgba(253, 230, 138, 0.16)",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.35)",
+    borderColor: "rgba(253, 230, 138, 0.45)",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
@@ -425,32 +429,32 @@ const styles = StyleSheet.create({
   statusPillText: {
     fontSize: 11,
     fontWeight: "800",
-    color: "#ffffff",
+    color: "#FDE68A",
   },
   heroRef: {
     marginTop: 6,
     fontSize: 13,
     fontWeight: "600",
-    color: "#e0e7ff",
+    color: "#CBD5E1",
   },
   payBtn: {
     marginTop: 16,
-    backgroundColor: "#ffffff",
+    backgroundColor: Brand.primary,
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: "center",
   },
-  payBtnText: { color: "#4f46e5", fontWeight: "800", fontSize: 14 },
+  payBtnText: { color: "#ffffff", fontWeight: "800", fontSize: 14 },
   card: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
     marginBottom: 14,
   },
   jobBadge: {
-    backgroundColor: "#eef2ff",
+    backgroundColor: Brand.primarySoft,
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
@@ -458,15 +462,15 @@ const styles = StyleSheet.create({
   jobBadgeText: {
     fontSize: 11,
     fontWeight: "800",
-    color: "#4338ca",
+    color: "#B45309",
   },
   liveBox: {
     marginTop: 12,
     padding: 12,
     borderRadius: 12,
-    backgroundColor: "#ecfdf5",
+    backgroundColor: Brand.secondarySoft,
     borderWidth: 1,
-    borderColor: "#a7f3d0",
+    borderColor: "#86efac",
   },
   liveHeader: {
     flexDirection: "row",
@@ -477,21 +481,21 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: "#10b981",
+    backgroundColor: Brand.secondary,
   },
   liveTitle: {
     fontSize: 13,
     fontWeight: "800",
-    color: "#065f46",
+    color: "#14532d",
   },
   liveMeta: {
     marginTop: 4,
     fontSize: 12,
-    color: "#047857",
+    color: Brand.secondary,
   },
   mapBtn: {
     marginTop: 10,
-    backgroundColor: "#059669",
+    backgroundColor: Brand.secondary,
     borderRadius: 10,
     paddingVertical: 9,
     alignItems: "center",
@@ -504,7 +508,7 @@ const styles = StyleSheet.create({
   trackingHint: {
     marginTop: 10,
     fontSize: 12,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
   },
   label: {
     marginTop: 10,
@@ -512,13 +516,18 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 0.4,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
   },
-  value: { marginTop: 3, fontSize: 14, fontWeight: "600", color: "#111827" },
+  value: {
+    marginTop: 3,
+    fontSize: 14,
+    fontWeight: "600",
+    color: Colors.light.text,
+  },
   sectionTitle: {
     fontSize: 15,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
     marginBottom: 8,
   },
   kvRow: {
@@ -526,21 +535,21 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingVertical: 7,
     borderBottomWidth: 1,
-    borderBottomColor: "#f3f4f6",
+    borderBottomColor: "#f1f5f9",
     gap: 12,
   },
   kvKey: { fontSize: 13, fontWeight: "600", color: "#4b5563" },
   kvVal: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#111827",
+    color: Colors.light.text,
     flex: 1,
     textAlign: "right",
   },
   historyItem: {
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#f3f4f6",
+    borderBottomColor: "#f1f5f9",
   },
   historyDotRow: {
     flexDirection: "row",
@@ -551,9 +560,18 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.secondary,
   },
-  historyStatus: { fontSize: 13, fontWeight: "800", color: "#111827" },
-  historyNote: { fontSize: 12, color: "#6b7280", marginTop: 3, paddingLeft: 16 },
-  emptyText: { fontSize: 13, color: "#6b7280" },
+  historyStatus: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: Colors.light.text,
+  },
+  historyNote: {
+    fontSize: 12,
+    color: Colors.light.textSecondary,
+    marginTop: 3,
+    paddingLeft: 16,
+  },
+  emptyText: { fontSize: 13, color: Colors.light.textSecondary },
 });

@@ -6,9 +6,11 @@ import {
   TouchableOpacity,
   StyleSheet,
   Animated,
+  Image,
 } from "react-native";
 import { Redirect, useRouter } from "expo-router";
 import { useAuth } from "@/lib/auth";
+import { Brand, Colors } from "@/constants/theme";
 
 export default function IndexScreen() {
   const router = useRouter();
@@ -53,13 +55,17 @@ export default function IndexScreen() {
         <Animated.View
           style={[styles.splashLogo, { transform: [{ scale: pulseAnim }] }]}
         >
-          <Text style={styles.splashLogoText}>1N</Text>
+          <Image
+            source={require("@/assets/images/icon.png")}
+            style={styles.splashLogoImage}
+            resizeMode="contain"
+          />
         </Animated.View>
-        <Text style={styles.splashTitle}>1Nest</Text>
+        <Text style={styles.splashTitle}>{Brand.name}</Text>
         <Text style={styles.splashSub}>Ambikapur Local Services</Text>
         <ActivityIndicator
           size="small"
-          color="#4f46e5"
+          color={Brand.secondary}
           style={{ marginTop: 18 }}
         />
       </View>
@@ -119,60 +125,55 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#f8fafc",
+    backgroundColor: Colors.light.background,
     padding: 24,
   },
   splashLogo: {
-    width: 68,
-    height: 68,
-    borderRadius: 22,
-    backgroundColor: "#4f46e5",
-    borderWidth: 2,
-    borderColor: "#a5b4fc",
+    width: 80,
+    height: 80,
+    borderRadius: 24,
+    backgroundColor: Colors.light.surface,
+    borderWidth: 1.5,
+    borderColor: "rgba(217, 119, 6, 0.45)",
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#4f46e5",
-    shadowOpacity: 0.25,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 5,
+    overflow: "hidden",
+    elevation: 4,
   },
-  splashLogoText: {
-    color: "#ffffff",
-    fontSize: 24,
-    fontWeight: "900",
-    letterSpacing: 0.5,
+  splashLogoImage: {
+    width: 68,
+    height: 68,
   },
   splashTitle: {
     marginTop: 14,
     fontSize: 22,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
   },
   splashSub: {
     marginTop: 3,
     fontSize: 13,
     fontWeight: "600",
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
   },
   roleContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
-    backgroundColor: "#f8fafc",
+    backgroundColor: Colors.light.background,
   },
   roleCard: {
     width: "100%",
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderRadius: 22,
     padding: 22,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
     alignItems: "center",
   },
   roleBadge: {
-    backgroundColor: "#fef3c7",
+    backgroundColor: Brand.primarySoft,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
@@ -187,19 +188,19 @@ const styles = StyleSheet.create({
   roleTitle: {
     fontSize: 18,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
     textAlign: "center",
   },
   roleDesc: {
     marginTop: 8,
     fontSize: 14,
-    color: "#4b5563",
+    color: Colors.light.textSecondary,
     textAlign: "center",
     lineHeight: 20,
   },
   roleBtn: {
     marginTop: 20,
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.ink,
     paddingHorizontal: 22,
     paddingVertical: 13,
     borderRadius: 14,

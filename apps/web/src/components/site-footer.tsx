@@ -9,13 +9,16 @@ export function SiteFooter() {
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-5">
           {/* Column 1: Brand & Local Presence */}
           <div className="space-y-4 lg:col-span-1">
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-base font-extrabold text-white">
-                1n
-              </span>
-              <span className="text-xl font-extrabold tracking-tight text-white">
-                1nest
-              </span>
+            <Link
+              href="/"
+              aria-label="1nest Home"
+              className="inline-flex items-center rounded-xl border border-slate-700/80 bg-white px-3 py-2 shadow-xs transition hover:border-indigo-400"
+            >
+              <img
+                src="/logo.png"
+                alt="1nest"
+                className="h-9 w-auto max-w-[180px] object-contain"
+              />
             </Link>
             <p className="text-sm leading-relaxed text-slate-400">
               Your trusted local service ecosystem in Ambikapur, Chhattisgarh —

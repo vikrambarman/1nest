@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/ScreenContainer";
+import { Brand, Colors } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import {
   buildPayables,
@@ -296,7 +297,7 @@ export default function PayablesScreen() {
   }
 
   return (
-    <ScreenContainer backgroundColor="#f8fafc">
+    <ScreenContainer backgroundColor={Colors.light.background}>
       <View style={styles.container}>
         <View style={styles.summaryCard}>
           <View>
@@ -321,7 +322,7 @@ export default function PayablesScreen() {
         {loading ? (
           <ActivityIndicator
             size="large"
-            color="#4f46e5"
+            color={Brand.secondary}
             style={{ marginTop: 28 }}
           />
         ) : payables.length === 0 ? (
@@ -340,7 +341,7 @@ export default function PayablesScreen() {
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
-                tintColor="#4f46e5"
+                tintColor={Brand.secondary}
                 onRefresh={() => {
                   setRefreshing(true);
                   loadPayables();
@@ -371,21 +372,18 @@ const styles = StyleSheet.create({
     paddingTop: 14,
   },
   summaryCard: {
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.ink,
     borderRadius: 20,
     padding: 16,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 8,
-    shadowColor: "#4f46e5",
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: "rgba(217, 119, 6, 0.35)",
   },
   summaryLabel: {
-    color: "#c7d2fe",
+    color: "#FDE68A",
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 0.8,
@@ -401,28 +399,28 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   historyPillBtn: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Brand.primary,
     paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: 999,
   },
   historyPillText: {
-    color: "#4f46e5",
+    color: "#ffffff",
     fontSize: 11,
     fontWeight: "800",
   },
   summaryCountText: {
-    color: "#e0e7ff",
+    color: "#BBF7D0",
     fontSize: 12,
     fontWeight: "700",
   },
   card: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderRadius: 18,
     padding: 16,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
   },
   cardTopRow: {
     flexDirection: "row",
@@ -434,29 +432,29 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
   },
   dueBadge: {
-    backgroundColor: "#fef3c7",
+    backgroundColor: Brand.primarySoft,
     paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: 999,
   },
   dueBadgeText: {
-    color: "#b45309",
+    color: "#B45309",
     fontSize: 10,
     fontWeight: "800",
   },
   itemSubtitle: {
     marginTop: 5,
     fontSize: 13,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
   },
   cardFooter: {
     marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: "#f3f4f6",
+    borderTopColor: "#f1f5f9",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
@@ -473,28 +471,28 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: 18,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
   },
   actionCol: {
     alignItems: "flex-end",
     gap: 6,
   },
   payButton: {
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.primary,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
   cashButton: {
     borderWidth: 1,
-    borderColor: "#d97706",
-    backgroundColor: "#fffbeb",
+    borderColor: Brand.primary,
+    backgroundColor: Brand.primarySoft,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
   cashButtonText: {
-    color: "#b45309",
+    color: "#B45309",
     fontWeight: "800",
     fontSize: 11,
   },
@@ -508,20 +506,20 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     marginTop: 14,
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderRadius: 18,
     padding: 18,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
   },
   emptyTitle: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#111827",
+    color: Colors.light.text,
   },
   emptySub: {
     marginTop: 4,
     fontSize: 13,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
   },
 });

@@ -1,0 +1,6 @@
+.docker/
+.docker/**
+**/android/
+**/ios/
+**/.next/
+**/dist/

@@ -13,6 +13,7 @@ import {
 import { useRouter } from "expo-router";
 import { requireOptionalNativeModule } from "expo-modules-core";
 import { ScreenContainer } from "@/components/ScreenContainer";
+import { Brand, Colors } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import {
   createSavedAddress,
@@ -215,7 +216,7 @@ export default function CustomerProfileScreen() {
   const initial = displayName.charAt(0).toUpperCase() || "C";
 
   return (
-    <ScreenContainer backgroundColor="#f8fafc">
+    <ScreenContainer backgroundColor={Colors.light.background}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -353,7 +354,7 @@ export default function CustomerProfileScreen() {
                 {loadingAddresses ? (
                   <ActivityIndicator
                     size="small"
-                    color="#4f46e5"
+                    color={Brand.secondary}
                     style={{ marginTop: 14 }}
                   />
                 ) : addresses.length > 0 ? (
@@ -437,31 +438,28 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   heroCard: {
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.ink,
     borderRadius: 22,
     padding: 18,
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 20,
-    shadowColor: "#4f46e5",
-    shadowOpacity: 0.22,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    borderWidth: 1,
+    borderColor: "rgba(217, 119, 6, 0.35)",
   },
   avatar: {
     width: 54,
     height: 54,
     borderRadius: 27,
-    backgroundColor: "#3730a3",
+    backgroundColor: Brand.secondarySoft,
     borderWidth: 1.5,
-    borderColor: "#a5b4fc",
+    borderColor: Brand.secondary,
     justifyContent: "center",
     alignItems: "center",
     marginRight: 14,
   },
   avatarText: {
-    color: "#ffffff",
+    color: Brand.ink,
     fontSize: 22,
     fontWeight: "800",
   },
@@ -469,7 +467,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heroBadge: {
-    color: "#c7d2fe",
+    color: "#FDE68A",
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 0.8,
@@ -481,20 +479,20 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   heroPhone: {
-    color: "#e0e7ff",
+    color: "#CBD5E1",
     fontSize: 13,
     marginTop: 3,
   },
   sectionTitle: {
     fontSize: 15,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
     marginBottom: 10,
   },
   card: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
     borderRadius: 18,
     padding: 16,
     marginBottom: 18,
@@ -507,29 +505,29 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: "#f3f4f6",
+    backgroundColor: "#f1f5f9",
     marginVertical: 12,
   },
   label: {
     fontSize: 13,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
     fontWeight: "600",
   },
   value: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#111827",
+    color: Colors.light.text,
     textAlign: "right",
     flexShrink: 1,
   },
   statusPill: {
-    backgroundColor: "#dcfce7",
+    backgroundColor: Brand.secondarySoft,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 999,
   },
   statusText: {
-    color: "#15803d",
+    color: Brand.secondary,
     fontSize: 12,
     fontWeight: "700",
   },
@@ -549,8 +547,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#f9fafb",
   },
   labelChipActive: {
-    backgroundColor: "#4f46e5",
-    borderColor: "#4f46e5",
+    backgroundColor: Brand.secondary,
+    borderColor: Brand.secondary,
   },
   labelChipText: {
     fontSize: 12,
@@ -562,9 +560,9 @@ const styles = StyleSheet.create({
   },
   gpsSmallBtn: {
     marginLeft: "auto",
-    backgroundColor: "#eef2ff",
+    backgroundColor: Brand.secondarySoft,
     borderWidth: 1,
-    borderColor: "#c7d2fe",
+    borderColor: "#86efac",
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
@@ -572,7 +570,7 @@ const styles = StyleSheet.create({
   gpsSmallBtnText: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#4338ca",
+    color: Brand.secondary,
   },
   addrInput: {
     borderWidth: 1,
@@ -581,12 +579,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
-    color: "#111827",
-    backgroundColor: "#ffffff",
+    color: Colors.light.text,
+    backgroundColor: Colors.light.surface,
     marginBottom: 10,
   },
   saveAddrBtn: {
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.primary,
     borderRadius: 12,
     paddingVertical: 11,
     alignItems: "center",
@@ -599,7 +597,7 @@ const styles = StyleSheet.create({
   addrListWrap: {
     marginTop: 14,
     borderTopWidth: 1,
-    borderTopColor: "#f3f4f6",
+    borderTopColor: "#f1f5f9",
     paddingTop: 10,
     gap: 10,
   },
@@ -609,9 +607,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 10,
     borderRadius: 12,
-    backgroundColor: "#f8fafc",
+    backgroundColor: Colors.light.background,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
   },
   addrTopLine: {
     flexDirection: "row",
@@ -621,13 +619,13 @@ const styles = StyleSheet.create({
   addrLabel: {
     fontSize: 13,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
   },
   defaultTag: {
     fontSize: 10,
     fontWeight: "700",
-    color: "#4f46e5",
-    backgroundColor: "#eef2ff",
+    color: Brand.secondary,
+    backgroundColor: Brand.secondarySoft,
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 999,
@@ -639,7 +637,7 @@ const styles = StyleSheet.create({
   },
   addrCity: {
     fontSize: 11,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
     marginTop: 2,
   },
   deleteAddrText: {
@@ -650,7 +648,7 @@ const styles = StyleSheet.create({
   emptyAddrText: {
     marginTop: 12,
     fontSize: 12,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
   },
   linkRow: {
     flexDirection: "row",
@@ -661,15 +659,15 @@ const styles = StyleSheet.create({
   linkTitle: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#111827",
+    color: Colors.light.text,
   },
   linkArrow: {
     fontSize: 15,
     fontWeight: "800",
-    color: "#4f46e5",
+    color: Brand.secondary,
   },
   logoutBtn: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderWidth: 1,
     borderColor: "#fecaca",
     borderRadius: 16,

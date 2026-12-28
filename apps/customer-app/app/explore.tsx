@@ -23,6 +23,7 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { requireOptionalNativeModule } from "expo-modules-core";
 import { ScreenContainer } from "@/components/ScreenContainer";
+import { Brand, Colors } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import {
   createSavedAddress,
@@ -139,8 +140,8 @@ function AnimatedServiceCard({
   useEffect(() => {
     Animated.timing(mountAnim, {
       toValue: 1,
-      duration: 340,
-      delay: Math.min(index * 50, 350),
+      duration: 320,
+      delay: Math.min(index * 45, 300),
       useNativeDriver: true,
     }).start();
   }, [index, mountAnim]);
@@ -429,7 +430,9 @@ export default function ExploreScreen() {
         setLocationHint("Current GPS location detected.");
       } else {
         setCustomerAddress(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
-        setLocationHint(`Coordinates captured (${lat.toFixed(5)}, ${lng.toFixed(5)}).`);
+        setLocationHint(
+          `Coordinates captured (${lat.toFixed(5)}, ${lng.toFixed(5)}).`
+        );
       }
     } catch (err) {
       Alert.alert(
@@ -819,14 +822,14 @@ export default function ExploreScreen() {
   const modalServicePrice = selectedService?.basePrice ?? selectedService?.price;
 
   return (
-    <ScreenContainer backgroundColor="#f8fafc">
+    <ScreenContainer backgroundColor={Colors.light.background}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            tintColor="#4f46e5"
+            tintColor={Brand.secondary}
             onRefresh={() => {
               setRefreshing(true);
               loadCatalog();
@@ -910,13 +913,19 @@ export default function ExploreScreen() {
                 <View
                   style={[
                     styles.chipIconCircle,
-                    { backgroundColor: active ? "#ffffff" : visual.accentBg },
+                    {
+                      backgroundColor: active
+                        ? Colors.light.surface
+                        : visual.accentBg,
+                    },
                   ]}
                 >
                   <Text
                     style={[
                       styles.chipIconText,
-                      { color: active ? "#4f46e5" : visual.accentText },
+                      {
+                        color: active ? Brand.secondary : visual.accentText,
+                      },
                     ]}
                   >
                     {visual.icon}
@@ -937,7 +946,7 @@ export default function ExploreScreen() {
         trendingServices.length > 0 ? (
           <View style={styles.trendingSection}>
             <View style={styles.trendingTitleRow}>
-              <Text style={styles.trendingBadge}>🔥 TRENDING IN AMBIKAPUR</Text>
+              <Text style={styles.trendingBadge}>TRENDING IN AMBIKAPUR</Text>
             </View>
             <ScrollView
               horizontal
@@ -978,7 +987,7 @@ export default function ExploreScreen() {
         {loading ? (
           <ActivityIndicator
             size="large"
-            color="#4f46e5"
+            color={Brand.secondary}
             style={{ marginTop: 24 }}
           />
         ) : filteredServices.length === 0 ? (
@@ -1000,7 +1009,6 @@ export default function ExploreScreen() {
         )}
       </ScrollView>
 
-      {/* Booking Form Modal */}
       <Modal
         visible={bookingModalVisible && Boolean(selectedService)}
         transparent
@@ -1158,7 +1166,7 @@ export default function ExploreScreen() {
               {loadingFields ? (
                 <ActivityIndicator
                   size="small"
-                  color="#4f46e5"
+                  color={Brand.secondary}
                   style={{ marginVertical: 12 }}
                 />
               ) : (
@@ -1215,7 +1223,6 @@ export default function ExploreScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* Date Picker Modal */}
       <Modal
         visible={Boolean(activeDateField)}
         transparent
@@ -1287,23 +1294,28 @@ export default function ExploreScreen() {
 const styles = StyleSheet.create({
   content: { padding: 18, paddingBottom: 32 },
   bannerCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Brand.ink,
     borderRadius: 20,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#e0e7ff",
+    borderColor: "rgba(217, 119, 6, 0.35)",
   },
-  title: { fontSize: 21, fontWeight: "800", color: "#111827" },
-  subtitle: { marginTop: 3, fontSize: 13, color: "#6b7280", lineHeight: 18 },
+  title: { fontSize: 21, fontWeight: "800", color: "#ffffff" },
+  subtitle: {
+    marginTop: 3,
+    fontSize: 13,
+    color: "#CBD5E1",
+    lineHeight: 18,
+  },
   searchInput: {
     marginTop: 12,
-    backgroundColor: "#f8fafc",
+    backgroundColor: Colors.light.surface,
     borderWidth: 1,
-    borderColor: "#d1d5db",
+    borderColor: Colors.light.border,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    color: "#111827",
+    color: Colors.light.text,
     fontSize: 14,
   },
   chipRow: { marginTop: 14, marginBottom: 4 },
@@ -1311,42 +1323,45 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
     paddingLeft: 7,
     paddingRight: 13,
     paddingVertical: 7,
     borderRadius: 999,
     marginRight: 8,
   },
-  chipActive: { backgroundColor: "#4f46e5", borderColor: "#4f46e5" },
+  chipActive: {
+    backgroundColor: Brand.secondary,
+    borderColor: Brand.secondary,
+  },
   chipIconCircle: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: "#eef2ff",
+    backgroundColor: Brand.secondarySoft,
     justifyContent: "center",
     alignItems: "center",
   },
   chipIconCircleActive: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
   },
   chipIconText: {
     fontSize: 12,
     fontWeight: "800",
-    color: "#4f46e5",
+    color: Brand.secondary,
   },
   chipIconTextActive: {
-    color: "#4f46e5",
+    color: Brand.secondary,
   },
   chipText: { color: "#374151", fontWeight: "700", fontSize: 12 },
   chipTextActive: { color: "#ffffff" },
   trendingSection: {
     marginTop: 14,
-    backgroundColor: "#fff7ed",
+    backgroundColor: Brand.primarySoft,
     borderWidth: 1,
-    borderColor: "#fed7aa",
+    borderColor: "#FCD34D",
     borderRadius: 18,
     padding: 12,
   },
@@ -1356,13 +1371,13 @@ const styles = StyleSheet.create({
   trendingBadge: {
     fontSize: 11,
     fontWeight: "800",
-    color: "#c2410c",
+    color: "#B45309",
     letterSpacing: 0.5,
   },
   trendMiniCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderWidth: 1,
-    borderColor: "#ffedd5",
+    borderColor: "#FDE68A",
     borderRadius: 13,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -1371,12 +1386,12 @@ const styles = StyleSheet.create({
   trendMiniName: {
     fontSize: 13,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
   },
   trendMiniPrice: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#ea580c",
+    color: Brand.primary,
     marginTop: 3,
   },
   listHeaderRow: {
@@ -1389,24 +1404,24 @@ const styles = StyleSheet.create({
   sectionHeading: {
     fontSize: 16,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
   },
   countPill: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#4f46e5",
-    backgroundColor: "#eef2ff",
+    color: Brand.secondary,
+    backgroundColor: Brand.secondarySoft,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 999,
   },
   card: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderRadius: 18,
     padding: 15,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
   },
   cardTop: {
     flexDirection: "row",
@@ -1424,19 +1439,24 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "800",
   },
-  serviceName: { fontSize: 16, fontWeight: "700", color: "#111827" },
+  serviceName: { fontSize: 16, fontWeight: "700", color: Colors.light.text },
   catSubText: {
     fontSize: 11,
     fontWeight: "600",
-    color: "#4f46e5",
+    color: Brand.secondary,
     marginTop: 1,
   },
-  desc: { marginTop: 8, fontSize: 13, color: "#6b7280", lineHeight: 18 },
+  desc: {
+    marginTop: 8,
+    fontSize: 13,
+    color: Colors.light.textSecondary,
+    lineHeight: 18,
+  },
   cardFooter: {
     marginTop: 12,
     paddingTop: 11,
     borderTopWidth: 1,
-    borderTopColor: "#f3f4f6",
+    borderTopColor: "#f1f5f9",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
@@ -1448,9 +1468,14 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     color: "#9ca3af",
   },
-  price: { fontSize: 16, fontWeight: "800", color: "#111827", marginTop: 1 },
+  price: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: Colors.light.text,
+    marginTop: 1,
+  },
   bookBtn: {
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.primary,
     paddingHorizontal: 15,
     paddingVertical: 10,
     borderRadius: 12,
@@ -1465,7 +1490,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   bookingSheet: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     paddingHorizontal: 18,
@@ -1497,18 +1522,18 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 0.8,
-    color: "#4f46e5",
+    color: Brand.secondary,
   },
   bookingTitle: {
     fontSize: 18,
     fontWeight: "800",
-    color: "#111827",
+    color: Colors.light.text,
     marginTop: 2,
   },
   bookingMetaSub: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
     marginTop: 3,
   },
   closePill: {
@@ -1521,7 +1546,7 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#111827",
+    color: Colors.light.text,
     marginBottom: 6,
   },
   addressHeaderRow: {
@@ -1532,15 +1557,15 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   gpsBtn: {
-    backgroundColor: "#eef2ff",
+    backgroundColor: Brand.secondarySoft,
     borderWidth: 1,
-    borderColor: "#c7d2fe",
+    borderColor: "#86efac",
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
   },
   gpsBtnText: {
-    color: "#4338ca",
+    color: Brand.secondary,
     fontSize: 11,
     fontWeight: "700",
   },
@@ -1550,7 +1575,7 @@ const styles = StyleSheet.create({
   savedAddrChip: {
     backgroundColor: "#f9fafb",
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -1558,8 +1583,8 @@ const styles = StyleSheet.create({
     maxWidth: 240,
   },
   savedAddrChipActive: {
-    backgroundColor: "#eef2ff",
-    borderColor: "#4f46e5",
+    backgroundColor: Brand.secondarySoft,
+    borderColor: Brand.secondary,
   },
   savedAddrChipText: {
     fontSize: 12,
@@ -1567,13 +1592,13 @@ const styles = StyleSheet.create({
     color: "#374151",
   },
   savedAddrChipTextActive: {
-    color: "#4f46e5",
+    color: Brand.secondary,
     fontWeight: "700",
   },
   locationHintText: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#4338ca",
+    color: Brand.secondary,
     marginTop: -6,
     marginBottom: 10,
   },
@@ -1591,11 +1616,11 @@ const styles = StyleSheet.create({
     borderColor: "#9ca3af",
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
   },
   checkboxBoxChecked: {
-    backgroundColor: "#4f46e5",
-    borderColor: "#4f46e5",
+    backgroundColor: Brand.secondary,
+    borderColor: Brand.secondary,
   },
   checkboxTick: {
     color: "#ffffff",
@@ -1614,8 +1639,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
     marginBottom: 12,
-    backgroundColor: "#ffffff",
-    color: "#111827",
+    backgroundColor: Colors.light.surface,
+    color: Colors.light.text,
     fontSize: 14,
   },
   datePickerTrigger: {
@@ -1625,13 +1650,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     marginBottom: 12,
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
   datePickerText: {
-    color: "#111827",
+    color: Colors.light.text,
     fontSize: 14,
     fontWeight: "500",
   },
@@ -1640,7 +1665,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   datePickerAction: {
-    color: "#4f46e5",
+    color: Brand.secondary,
     fontSize: 13,
     fontWeight: "700",
   },
@@ -1657,14 +1682,14 @@ const styles = StyleSheet.create({
   slotChip: {
     backgroundColor: "#f9fafb",
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
     paddingHorizontal: 11,
     paddingVertical: 8,
     borderRadius: 10,
   },
   slotChipActive: {
-    backgroundColor: "#eef2ff",
-    borderColor: "#4f46e5",
+    backgroundColor: Brand.secondarySoft,
+    borderColor: Brand.secondary,
   },
   slotChipText: {
     fontSize: 12,
@@ -1672,11 +1697,11 @@ const styles = StyleSheet.create({
     color: "#374151",
   },
   slotChipTextActive: {
-    color: "#4f46e5",
+    color: Brand.secondary,
     fontWeight: "700",
   },
   primaryBtn: {
-    backgroundColor: "#4f46e5",
+    backgroundColor: Brand.primary,
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: "center",
@@ -1685,21 +1710,25 @@ const styles = StyleSheet.create({
   primaryBtnText: { color: "#ffffff", fontWeight: "800", fontSize: 14 },
   emptyCard: {
     marginTop: 12,
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderRadius: 18,
     padding: 18,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
   },
-  emptyTitle: { fontSize: 15, fontWeight: "700", color: "#111827" },
-  emptyText: { color: "#6b7280", fontSize: 13, marginTop: 4 },
+  emptyTitle: { fontSize: 15, fontWeight: "700", color: Colors.light.text },
+  emptyText: {
+    color: Colors.light.textSecondary,
+    fontSize: 13,
+    marginTop: 4,
+  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(17, 24, 39, 0.45)",
     justifyContent: "flex-end",
   },
   modalCard: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 18,
@@ -1711,12 +1740,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#e5e7eb",
+    borderBottomColor: Colors.light.border,
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#111827",
+    color: Colors.light.text,
   },
   modalList: {
     marginTop: 10,
@@ -1729,25 +1758,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: Colors.light.border,
     marginBottom: 8,
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.light.surface,
   },
   dateOptionRowActive: {
-    backgroundColor: "#eef2ff",
-    borderColor: "#4f46e5",
+    backgroundColor: Brand.secondarySoft,
+    borderColor: Brand.secondary,
   },
   dateOptionTitle: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#111827",
+    color: Colors.light.text,
   },
   dateOptionTitleActive: {
-    color: "#4f46e5",
+    color: Brand.secondary,
   },
   dateOptionSub: {
     fontSize: 12,
-    color: "#6b7280",
+    color: Colors.light.textSecondary,
     marginTop: 2,
   },
   dateOptionValue: {

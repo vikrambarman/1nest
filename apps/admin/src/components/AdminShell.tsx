@@ -230,16 +230,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex bg-gray-50/40 text-gray-900">
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-gray-200 bg-white">
-        <div className="h-16 px-5 border-b border-gray-200 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-900 text-xs font-bold text-white">
-              1N
+        <div className="h-16 px-4 border-b border-gray-200 flex items-center justify-between gap-2">
+          <Link href="/" className="flex min-w-0 items-center gap-2">
+            <span className="flex h-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-white px-2">
+              <img
+                src="/logo.png"
+                alt="1nest Admin"
+                className="h-7 w-auto max-w-[116px] object-contain"
+              />
             </span>
-            <span className="text-base font-semibold tracking-tight text-gray-900">
-              1nest Admin
+            <span className="truncate text-sm font-semibold tracking-tight text-gray-900">
+              Admin
             </span>
           </Link>
-          <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+          <span className="shrink-0 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
             Live
           </span>
         </div>
@@ -253,14 +257,27 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileOpen(false)}
           />
           <aside className="relative z-50 w-72 bg-white border-r border-gray-200 flex flex-col">
-            <div className="h-16 px-4 border-b border-gray-200 flex items-center justify-between">
-              <span className="text-base font-semibold text-gray-900">
-                1nest Admin
-              </span>
+            <div className="h-16 px-4 border-b border-gray-200 flex items-center justify-between gap-2">
+              <Link
+                href="/"
+                onClick={() => setMobileOpen(false)}
+                className="flex min-w-0 items-center gap-2"
+              >
+                <span className="flex h-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-white px-2">
+                  <img
+                    src="/logo.png"
+                    alt="1nest Admin"
+                    className="h-7 w-auto max-w-[120px] object-contain"
+                  />
+                </span>
+                <span className="truncate text-sm font-semibold text-gray-900">
+                  Admin
+                </span>
+              </Link>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                className="shrink-0 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
               >
                 Close
               </button>
